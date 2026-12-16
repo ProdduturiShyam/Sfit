@@ -61,7 +61,7 @@ export default function Navbar() {
             to="/admin/login"
             className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold text-[#57524A] hover:text-[#1A1817] hover:bg-white/60 transition-all duration-200"
           >
-            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> Admin
+            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> Premium
           </Link>
         </nav>
       </div>
@@ -78,7 +78,7 @@ export default function Navbar() {
           Studio
         </Link>
         <Link to="/admin/login" className="px-3 py-1.5 rounded-full text-[#1A1817]">
-          Admin
+          Premium
         </Link>
       </nav>
     </header>
