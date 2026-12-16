@@ -1,13 +1,19 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import ProgressStepper from '../components/ProgressStepper';
 import UrlGarmentExtractor from '../components/UrlGarmentExtractor';
 import FitResult from '../pages/FitResult';
 import { TryOnProvider } from '../context/TryOnContext';
 import { expectNoA11yViolations } from '../test/setup';
+
+function CurrentPath() {
+  const { pathname } = useLocation();
+  return <span data-testid="current-path">{pathname}</span>;
+}
 
 describe('4-Step Studio UI Cleanup', () => {
   it('Navbar hides AI FASHION badge, Sign In, Orders, and Bag', async () => {
@@ -31,7 +37,11 @@ describe('4-Step Studio UI Cleanup', () => {
   });
 
   it('ProgressStepper renders 4 try-on steps without Checkout', async () => {
-    const { container } = render(<ProgressStepper activeStep={1} />);
+    const { container } = render(
+      <MemoryRouter>
+        <ProgressStepper activeStep={1} />
+      </MemoryRouter>
+    );
 
     expect(screen.getAllByText(/Select Outfit/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Photo Capture/i).length).toBeGreaterThan(0);
@@ -40,6 +50,24 @@ describe('4-Step Studio UI Cleanup', () => {
     expect(screen.queryByText(/Checkout/i)).not.toBeInTheDocument();
 
     await expectNoA11yViolations(container);
+  });
+
+  it('ProgressStepper navigates to completed steps but does not allow skipping ahead', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/fitting']}>
+        <ProgressStepper activeStep={3} />
+        <CurrentPath />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole('button', { name: 'Go to Select Outfit' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go to Photo Capture' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Go to Fit Analysis' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Go to Photo Capture' }));
+
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/capture');
   });
 
   it('UrlGarmentExtractor omits Try sample URL chips', () => {
