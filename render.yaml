@@ -31,7 +31,7 @@ services:
   - type: web
     name: sfit-frontend
     runtime: static
-    plan: free
+    # plan: free
     rootDir: frontend
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
