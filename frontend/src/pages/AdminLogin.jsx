@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { KeyRound, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
 import { API_BASE_URL } from '../api';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
   const [username, setUsername] = useState('Shyam');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -53,14 +54,25 @@ export default function AdminLogin() {
         </label>
         <label className="block text-sm font-semibold text-[#34312C] mb-6">
           Password
-          <input
-            required
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={event => setPassword(event.target.value)}
-            className="mt-2 w-full rounded-xl border border-[#D8D2C7] bg-white px-4 py-3 text-[#1A1817] outline-none focus:border-[#8C6D3F] focus:ring-2 focus:ring-[#8C6D3F]/20"
-          />
+          <div className="relative mt-2">
+            <input
+              required
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={password}
+              onChange={event => setPassword(event.target.value)}
+              className="w-full rounded-xl border border-[#D8D2C7] bg-white px-4 py-3 pr-12 text-[#1A1817] outline-none focus:border-[#8C6D3F] focus:ring-2 focus:ring-[#8C6D3F]/20"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(current => !current)}
+              className="absolute inset-y-0 right-0 grid w-12 place-items-center text-[#6E675F] hover:text-[#1A1817]"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-pressed={showPassword}
+            >
+              {showPassword ? <EyeOff className="w-5 h-5" aria-hidden="true" /> : <Eye className="w-5 h-5" aria-hidden="true" />}
+            </button>
+          </div>
         </label>
         {error && <p role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
         <button disabled={loading} className="w-full rounded-full bg-[#1A1817] px-5 py-3.5 font-bold text-white hover:bg-[#37332D] disabled:opacity-60">
