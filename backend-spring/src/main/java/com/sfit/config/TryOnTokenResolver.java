@@ -1,6 +1,5 @@
 package com.sfit.config;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -35,7 +34,6 @@ public class TryOnTokenResolver {
     private volatile String adminHuggingFaceToken;
     private volatile String adminReplicateToken;
 
-    @Autowired
     public TryOnTokenResolver(
             @Value("${tryon.provider:auto}") String configuredProvider,
             @Value("${huggingface.api.token:}") String configuredHfToken,
