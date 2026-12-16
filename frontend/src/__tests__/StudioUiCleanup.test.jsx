@@ -29,7 +29,7 @@ describe('4-Step Studio UI Cleanup', () => {
     expect(screen.getByRole('link', { name: /Try-On Studio/i })).toBeInTheDocument();
     const premiumLink = screen.getByRole('link', { name: /Premium/i });
     expect(premiumLink.closest('nav')).toBeNull();
-    expect(screen.getByRole('banner').firstElementChild.firstElementChild).toBe(premiumLink);
+    expect(screen.getByRole('banner').firstElementChild.lastElementChild).toBe(premiumLink);
     expect(premiumLink).toHaveClass('bg-gradient-to-br');
 
     expect(screen.queryByText(/AI FASHION/i)).not.toBeInTheDocument();
