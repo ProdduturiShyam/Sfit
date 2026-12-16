@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & Output
+dist/
+.dist/
+build/
+coverage/
+target/
+*.log
+
+# E2E Artifacts
+e2e/node_modules/
+e2e/playwright-report/
+e2e/test-results/
+e2e/.backend.log
+
+# Environment variables
+.env
+.env.local
+.env.production
+
+# Backend Uploads
+backend-spring/uploads/*
+!backend-spring/uploads/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

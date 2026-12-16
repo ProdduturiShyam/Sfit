@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+backend-spring/.env
+backend-spring/.env.*
+!backend-spring/.env.example
+frontend/.env
+frontend/.env.*
+frontend/.env.local
+frontend/node_modules/
+frontend/dist/
+backend-spring/target/
+backend-spring/uploads/

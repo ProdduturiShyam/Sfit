@@ -1,0 +1,70 @@
+import React, { Suspense, lazy } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import Navbar from './components/Navbar';
+import Catalog from './pages/Catalog';
+import ChatbotWidget from './components/ChatbotWidget';
+import { TryOnProvider } from './context/TryOnContext';
+import { ChatProvider } from './context/ChatContext';
+
+const BodyCapture = lazy(() => import('./pages/BodyCapture'));
+const FittingProcess = lazy(() => import('./pages/FittingProcess'));
+const FitResult = lazy(() => import('./pages/FitResult'));
+const AdminLogin = lazy(() => import('./pages/AdminLogin'));
+const AdminSettings = lazy(() => import('./pages/AdminSettings'));
+
+function RouteLoader() {
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-16 text-center" role="status" aria-live="polite">
+      <p className="text-sm font-semibold text-[#6E675F]">Loading page...</p>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <TryOnProvider>
+      <ChatProvider>
+        <Router>
+          <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-[#1A1817] selection:bg-[#8C6D3F] selection:text-white">
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-full focus:bg-[#1A1817] focus:text-white focus:text-xs focus:font-bold focus:shadow-lg"
+            >
+              Skip to main content
+            </a>
+
+            <Navbar />
+
+            <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
+              <Suspense fallback={<RouteLoader />}>
+                <Routes>
+                  <Route path="/" element={<Catalog />} />
+                  <Route path="/capture" element={<BodyCapture />} />
+                  <Route path="/fitting" element={<FittingProcess />} />
+                  <Route path="/result" element={<FitResult />} />
+                  <Route path="/admin/login" element={<AdminLogin />} />
+                  <Route path="/admin" element={<AdminSettings />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </Suspense>
+            </main>
+
+            {/* Global AI Assistant Floating Chatbot Widget */}
+            <ChatbotWidget />
+
+            {/* Footer */}
+            <footer className="border-t border-[#E8E2D5] bg-[#FAF7F2] py-8 text-center text-xs text-[#6E675F]">
+              <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="flex items-center gap-2 font-bold text-[#1A1817]">
+                  <span className="w-2 h-2 rounded-full bg-[#8C6D3F]" aria-hidden="true" />
+                  <span className="font-serif font-bold text-[#1A1817] text-sm">SFit</span> – AI Virtual Try-On for Clothes
+                </div>
+                <p>© {new Date().getFullYear()} SFit – AI Virtual Try-On for Clothes. All rights reserved.</p>
+              </div>
+            </footer>
+          </div>
+        </Router>
+      </ChatProvider>
+    </TryOnProvider>
+  );
+}
