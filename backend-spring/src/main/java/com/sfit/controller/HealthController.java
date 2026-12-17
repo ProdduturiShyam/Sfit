@@ -29,8 +29,6 @@ public class HealthController {
     public ResponseEntity<HealthResponse> getHealth() {
         String hfToken = tokenResolver.getHuggingFaceToken();
         boolean hfConfigured = tokenResolver.isHuggingFaceConfigured();
-        String repToken = tokenResolver.getReplicateToken();
-        boolean repConfigured = tokenResolver.isReplicateConfigured();
 
         HealthResponse response = HealthResponse.builder()
                 .status("online")
@@ -39,8 +37,6 @@ public class HealthController {
                 .activeTryOnProvider(tokenResolver.resolveProvider())
                 .huggingFaceApiTokenStatus(hfConfigured ? "Valid Format Loaded" : "Missing / Placeholder")
                 .huggingFaceTokenMasked(tokenResolver.maskToken(hfToken))
-                .replicateApiTokenStatus(repConfigured ? "Valid Format Loaded" : "Missing / Placeholder")
-                .replicateTokenMasked(tokenResolver.maskToken(repToken))
                 .timestamp(Instant.now().toString())
                 .build();
 

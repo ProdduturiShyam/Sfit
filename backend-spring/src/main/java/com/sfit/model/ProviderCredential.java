@@ -11,15 +11,10 @@ public class ProviderCredential {
     @Id
     private Long id = 1L;
 
-    @Column(length = 16384)
+    @Column(columnDefinition = "TEXT")
     private String encryptedHuggingFaceToken;
-
-    @Column(length = 16384)
-    private String encryptedReplicateToken;
 
     public Long getId() { return id; }
     public String getEncryptedHuggingFaceToken() { return encryptedHuggingFaceToken; }
     public void setEncryptedHuggingFaceToken(String token) { this.encryptedHuggingFaceToken = token; }
-    public String getEncryptedReplicateToken() { return encryptedReplicateToken; }
-    public void setEncryptedReplicateToken(String token) { this.encryptedReplicateToken = token; }
 }

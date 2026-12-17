@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, KeyRound, ShieldCheck } from 'lucide-react';
-import { API_BASE_URL } from '../api';
+import { API_BASE_URL, setAdminAuthToken } from '../api';
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -23,7 +23,7 @@ export default function AdminLogin() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to sign in.');
-      sessionStorage.setItem('sfit-admin-token', result.token);
+      setAdminAuthToken(result.token);
       navigate('/admin', { replace: true });
     } catch (requestError) {
       setError(requestError.message || 'Unable to reach the admin service.');

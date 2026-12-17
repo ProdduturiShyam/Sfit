@@ -44,8 +44,8 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(ex.getMessage()));
     }
 
-    @ExceptionHandler(ReplicateApiException.class)
-    public ResponseEntity<ErrorResponse> handleReplicateApiException(ReplicateApiException ex) {
+    @ExceptionHandler(TryOnProviderException.class)
+    public ResponseEntity<ErrorResponse> handleTryOnProviderException(TryOnProviderException ex) {
         ErrorResponse error = new ErrorResponse(ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }

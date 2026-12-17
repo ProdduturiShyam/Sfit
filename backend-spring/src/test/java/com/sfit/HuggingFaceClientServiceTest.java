@@ -2,7 +2,7 @@ package com.sfit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sfit.config.TryOnTokenResolver;
-import com.sfit.exception.ReplicateApiException;
+import com.sfit.exception.TryOnProviderException;
 import com.sfit.garment.SafeHttpFetcher;
 import com.sfit.service.HuggingFaceClientService;
 import com.sun.net.httpserver.HttpExchange;
@@ -29,15 +29,22 @@ class HuggingFaceClientServiceTest {
     private final SafeHttpFetcher safeHttpFetcher = new SafeHttpFetcher();
 
     private final AtomicInteger uploadCount = new AtomicInteger();
+    private final AtomicInteger rateLimitedUploadCount = new AtomicInteger();
     private final AtomicReference<String> lastJoinBody = new AtomicReference<>("");
     private volatile boolean simulateQueueFull = false;
     private volatile boolean simulateUnauthorized = false;
+    private volatile boolean simulateUploadRateLimit = false;
 
     private static final byte[] TINY_PNG = Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=");
 
     @BeforeEach
     void setUp() throws IOException {
+        uploadCount.set(0);
+        rateLimitedUploadCount.set(0);
+        simulateQueueFull = false;
+        simulateUnauthorized = false;
+        simulateUploadRateLimit = false;
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
 
@@ -62,6 +69,11 @@ class HuggingFaceClientServiceTest {
 
         server.createContext("/upload", exchange -> {
             String auth = exchange.getRequestHeaders().getFirst("Authorization");
+            if (simulateUploadRateLimit && "Bearer hf_primary_limit_9999".equals(auth)) {
+                rateLimitedUploadCount.incrementAndGet();
+                sendText(exchange, 429, "application/json", "{\"error\":\"Rate limit reached\"}");
+                return;
+            }
             if (!"Bearer hf_test_secret_token_9999".equals(auth)) {
                 sendText(exchange, 401, "application/json", "{\"error\":\"Missing Bearer token\"}");
                 return;
@@ -110,13 +122,25 @@ class HuggingFaceClientServiceTest {
 
     private HuggingFaceClientService createService() {
         TryOnTokenResolver resolver = new TryOnTokenResolver(
-                "huggingface",
                 "hf_test_secret_token_9999",
-                "",
-                false,
                 false,
                 ""
         );
+        return new HuggingFaceClientService(
+                objectMapper,
+                safeHttpFetcher,
+                resolver,
+                "yisol/IDM-VTON",
+                baseUrl + "/api/spaces",
+                baseUrl,
+                15,
+                false
+        );
+    }
+
+    private HuggingFaceClientService createServiceWithTokens(String... tokens) {
+        TryOnTokenResolver resolver = new TryOnTokenResolver("", false, "");
+        resolver.setAdminHuggingFaceTokens(java.util.List.of(tokens));
         return new HuggingFaceClientService(
                 objectMapper,
                 safeHttpFetcher,
@@ -151,7 +175,7 @@ class HuggingFaceClientServiceTest {
     void rejectsInternalSsrfGarmentUrlBeforeCallingSpace() {
         String personDataUri = "data:image/png;base64," + Base64.getEncoder().encodeToString(TINY_PNG);
 
-        ReplicateApiException ex = assertThrows(ReplicateApiException.class, () ->
+        TryOnProviderException ex = assertThrows(TryOnProviderException.class, () ->
                 createService().runVirtualTryOn(
                         personDataUri,
                         "http://169.254.169.254/latest/meta-data/",
@@ -171,15 +195,35 @@ class HuggingFaceClientServiceTest {
         String garmentDataUri = "data:image/png;base64," + Base64.getEncoder().encodeToString(TINY_PNG);
 
         simulateQueueFull = true;
-        ReplicateApiException queueEx = assertThrows(ReplicateApiException.class, () ->
+        TryOnProviderException queueEx = assertThrows(TryOnProviderException.class, () ->
                 createService().runVirtualTryOn(personDataUri, garmentDataUri, "upper_body", "Shirt"));
         assertTrue(queueEx.getMessage().toLowerCase().contains("queue"));
 
         simulateQueueFull = false;
         simulateUnauthorized = true;
-        ReplicateApiException authEx = assertThrows(ReplicateApiException.class, () ->
+        TryOnProviderException authEx = assertThrows(TryOnProviderException.class, () ->
                 createService().runVirtualTryOn(personDataUri, garmentDataUri, "upper_body", "Shirt"));
         assertTrue(authEx.getMessage().contains("HF_TOKEN"));
+    }
+
+    @Test
+    void retriesTryOnWithNextTokenWhenProviderReturnsRateLimit() {
+        simulateUploadRateLimit = true;
+        String personDataUri = "data:image/png;base64," + Base64.getEncoder().encodeToString(TINY_PNG);
+        String garmentDataUri = "data:image/png;base64," + Base64.getEncoder().encodeToString(TINY_PNG);
+
+        String result = createServiceWithTokens(
+                        "hf_primary_limit_9999",
+                        "hf_primary_2",
+                        "hf_primary_3",
+                        "hf_primary_4",
+                        "hf_primary_5",
+                        "hf_test_secret_token_9999")
+                .runVirtualTryOn(personDataUri, garmentDataUri, "upper_body", "Shirt");
+
+        assertTrue(result.startsWith("data:image/png;base64,"));
+        assertEquals(1, rateLimitedUploadCount.get());
+        assertEquals(2, uploadCount.get());
     }
 
     private static void sendText(HttpExchange exchange, int status, String contentType, String body) throws IOException {

@@ -18,12 +18,11 @@ export default function FittingProcess() {
   const [isProcessing, setIsProcessing] = useState(false);
   const requiresPhoto = errorMessage?.toLowerCase().includes('photo') || errorMessage?.toLowerCase().includes('image');
   const requiresProvider = errorMessage?.includes('HF_TOKEN') ||
-    errorMessage?.includes('REPLICATE_API_TOKEN') ||
     errorMessage?.toLowerCase().includes('token');
 
   const stages = [
     { title: 'Validating Posture & Garment Assets', desc: 'Verifying user photo and garment image input parameters' },
-    { title: 'Replicate / HuggingFace Model Initialized', desc: 'Connecting GPU compute node for neural draping' },
+    { title: 'Hugging Face IDM-VTON Initialized', desc: 'Connecting GPU compute node for neural draping' },
     { title: 'Photorealistic AI Diffusion & Draping', desc: 'Synthesizing fabric transfer, lighting gradients & body alignment (~15–30s)' },
     { title: 'Rendering Final Composited Output', desc: 'Finalizing high-resolution try-on result and verifying size match' }
   ];
@@ -188,10 +187,10 @@ export default function FittingProcess() {
               <div className="rounded-xl border border-[#E8D0C7] bg-[#FFFDFC] p-4 text-sm text-[#3A2118]">
                 <div className="flex items-center gap-2 font-bold mb-2">
                   <Key className="w-4 h-4 text-[#8C6D3F]" />
-                  Configure one provider
+                  Configure Hugging Face
                 </div>
                 <p className="leading-relaxed">
-                  Set <code className="font-mono font-bold">HF_TOKEN</code> or <code className="font-mono font-bold">REPLICATE_API_TOKEN</code> in the backend environment, then restart the backend.
+                  Save a Hugging Face token in the admin page or set <code className="font-mono font-bold">HF_TOKEN</code> in the backend environment.
                 </p>
               </div>
             ) : null}

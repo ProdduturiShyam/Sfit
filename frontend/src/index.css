@@ -90,3 +90,219 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #B8B0A0;
 }
+
+@media (max-height: 900px) {
+  .admin-settings-main.admin-settings-main {
+    min-height: 0;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .admin-settings-toolbar {
+    margin-bottom: 0.5rem;
+  }
+
+  .admin-settings-hero.admin-settings-hero {
+    margin-bottom: 0.5rem;
+    padding: 1rem 1.5rem;
+    border-radius: 1.5rem;
+  }
+
+  .admin-settings-hero h1 {
+    margin-top: 0.5rem;
+    font-size: clamp(2.25rem, 5vw, 2.75rem);
+    line-height: 1;
+  }
+
+  .admin-settings-hero-icon {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+
+  .admin-settings-model-card.admin-settings-model-card {
+    margin-bottom: 0.5rem;
+    padding: 1rem;
+    border-radius: 1.5rem;
+  }
+
+  .admin-settings-card-heading {
+    margin-bottom: 0.5rem;
+  }
+
+  .admin-settings-key-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .admin-settings-status {
+    margin-bottom: 0.5rem;
+    padding-block: 0.375rem;
+  }
+
+  .admin-settings-input {
+    padding-block: 0.5rem;
+  }
+
+  .admin-settings-actions {
+    margin-top: 0.5rem;
+  }
+
+  .admin-settings-actions button {
+    padding-block: 0.5rem;
+  }
+
+  .admin-settings-note {
+    padding-block: 0.5rem;
+  }
+
+  .admin-settings-note-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+@media (max-height: 700px) {
+  .admin-settings-main.admin-settings-main {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .admin-settings-toolbar {
+    margin-bottom: 0.5rem;
+  }
+
+  .admin-settings-hero.admin-settings-hero {
+    margin-bottom: 0.5rem;
+    padding: 0.875rem 1rem;
+    border-radius: 1.25rem;
+  }
+
+  .admin-settings-hero h1 {
+    margin-top: 0.5rem;
+    font-size: clamp(2rem, 5vw, 2.5rem);
+  }
+
+  .admin-settings-model-card.admin-settings-model-card {
+    margin-bottom: 0.5rem;
+    padding: 1rem;
+    border-radius: 1.25rem;
+  }
+
+  .admin-settings-status {
+    margin-bottom: 0.5rem;
+    padding-block: 0.375rem;
+  }
+
+  .admin-settings-input {
+    padding-block: 0.5rem;
+  }
+
+  .admin-settings-actions {
+    margin-top: 0.5rem;
+  }
+
+  .admin-settings-actions button {
+    padding-block: 0.5rem;
+  }
+
+  .admin-settings-note {
+    padding-block: 0.5rem;
+  }
+}
+
+@media (max-width: 639px) and (max-height: 900px) {
+  .admin-settings-main.admin-settings-main {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .admin-settings-toolbar {
+    margin-bottom: 0.5rem;
+  }
+
+  .admin-settings-hero.admin-settings-hero {
+    padding: 0.875rem 1rem;
+  }
+
+  .admin-settings-hero h1 {
+    font-size: clamp(2rem, 8vw, 2.5rem);
+  }
+
+  .admin-settings-hero-caption,
+  .admin-settings-model-description,
+  .admin-settings-status-label {
+    display: none;
+  }
+
+  .admin-settings-model-card.admin-settings-model-card {
+    padding: 0.875rem;
+  }
+
+  .admin-settings-card-heading {
+    gap: 0.75rem;
+  }
+
+  .admin-settings-key-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .admin-settings-card-heading h2 {
+    font-size: 1.25rem;
+  }
+
+  .admin-settings-status {
+    flex-wrap: nowrap;
+    padding-inline: 0.625rem;
+  }
+
+  .admin-settings-actions {
+    gap: 0.5rem;
+  }
+
+  .admin-settings-actions button {
+    padding-inline: 1rem;
+    font-size: 0.75rem;
+  }
+
+  .admin-settings-note {
+    gap: 0.5rem;
+    padding-inline: 0.625rem;
+    font-size: 0.6875rem;
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 400px) and (max-height: 900px) {
+  .admin-settings-key-icon {
+    display: none;
+  }
+
+  .admin-settings-card-heading h2 {
+    font-size: 1.125rem;
+  }
+
+  .admin-settings-card-heading > div:last-child {
+    min-width: 0;
+  }
+
+  .admin-settings-card-heading > div:last-child > div {
+    white-space: nowrap;
+  }
+
+  .admin-settings-card-heading > a {
+    padding-inline: 0.625rem;
+    font-size: 0.6875rem;
+  }
+
+  .admin-settings-actions button:last-child {
+    padding-inline: 0.625rem;
+  }
+}
+
+@media (max-height: 700px) {
+  .admin-settings-note,
+  .admin-page-footer {
+    display: none;
+  }
+}

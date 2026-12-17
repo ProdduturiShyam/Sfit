@@ -2,6 +2,7 @@ package com.sfit;
 
 import com.sfit.garment.SafeHttpFetcher;
 import com.sfit.garment.UrlSafety;
+import com.sfit.security.JwtTokenService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -27,6 +28,9 @@ class GarmentExtractControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private JwtTokenService jwtTokenService;
+
     @MockBean
     private SafeHttpFetcher safeHttpFetcher;
 
@@ -37,7 +41,7 @@ class GarmentExtractControllerTest {
         when(safeHttpFetcher.fetch(eq(url), any(UrlSafety.Policy.class)))
                 .thenReturn(new SafeHttpFetcher.FetchResult(html, URI.create(url)));
 
-        mockMvc.perform(post("/api/extract-url")
+        mockMvc.perform(authenticatedPost("/api/extract-url")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"url\":\"" + url + "\"}"))
                 .andExpect(status().isOk())
@@ -56,7 +60,7 @@ class GarmentExtractControllerTest {
         when(safeHttpFetcher.fetch(eq(url), any(UrlSafety.Policy.class)))
                 .thenReturn(new SafeHttpFetcher.FetchResult(html, URI.create(url)));
 
-        mockMvc.perform(post("/api/extract-url")
+        mockMvc.perform(authenticatedPost("/api/extract-url")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"url\":\"" + url + "\"}"))
                 .andExpect(status().isUnprocessableEntity())
@@ -70,7 +74,7 @@ class GarmentExtractControllerTest {
         when(safeHttpFetcher.fetch(eq(url), any(UrlSafety.Policy.class)))
                 .thenThrow(new IllegalArgumentException("That link resolves to a private or reserved network address."));
 
-        mockMvc.perform(post("/api/extract-url")
+        mockMvc.perform(authenticatedPost("/api/extract-url")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"url\":\"" + url + "\"}"))
                 .andExpect(status().isBadRequest())
@@ -79,10 +83,14 @@ class GarmentExtractControllerTest {
 
     @Test
     void testExtractRequiresUrl() throws Exception {
-        mockMvc.perform(post("/api/extract-url")
+        mockMvc.perform(authenticatedPost("/api/extract-url")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"url\":\"   \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false));
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder authenticatedPost(String path) {
+        return post(path).header("Authorization", "Bearer " + jwtTokenService.generateToken("extract-test-user", "user1", "USER"));
     }
 }

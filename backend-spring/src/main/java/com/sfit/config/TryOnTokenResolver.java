@@ -1,5 +1,6 @@
 package com.sfit.config;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -8,10 +9,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Resolves virtual try-on provider configuration and credentials from Spring properties,
@@ -20,32 +25,38 @@ import java.util.Optional;
 @Component
 public class TryOnTokenResolver {
 
-    public static final String PROVIDER_MOCK = "MOCK";
     public static final String PROVIDER_HUGGINGFACE = "HUGGINGFACE";
-    public static final String PROVIDER_REPLICATE = "REPLICATE";
     public static final String PROVIDER_NONE = "NONE";
+    public static final int PRIMARY_TOKEN_LIMIT = 5;
+    private static final long TOKEN_SLOT_SECONDS = 60 * 60;
 
-    private final String configuredProvider;
     private final String configuredHfToken;
-    private final String configuredReplicateToken;
-    private final boolean mockEnabled;
     private final boolean dotenvEnabled;
     private final List<String> dotenvPaths;
-    private volatile String adminHuggingFaceToken;
-    private volatile String adminReplicateToken;
+    private final Clock clock;
+    private volatile List<String> adminHuggingFaceTokens = List.of();
+    private Instant cycleStartedAt;
+    private final Set<Integer> limitedPrimaryIndexes = new HashSet<>();
+    private final Set<Integer> usedBackupIndexes = new HashSet<>();
+    private Integer activeBackupIndex;
+    private Instant activeBackupUntil;
 
+    @Autowired
     public TryOnTokenResolver(
-            @Value("${tryon.provider:auto}") String configuredProvider,
             @Value("${huggingface.api.token:}") String configuredHfToken,
-            @Value("${replicate.api.token:}") String configuredReplicateToken,
-            @Value("${replicate.api.mock-enabled:false}") boolean mockEnabled,
             @Value("${sfit.dotenv.enabled:true}") boolean dotenvEnabled,
             @Value("${sfit.dotenv.paths:.env,backend-spring/.env}") String dotenvPathsCsv) {
-        this.configuredProvider = configuredProvider != null ? configuredProvider.trim() : "auto";
+        this(configuredHfToken, dotenvEnabled, dotenvPathsCsv, Clock.systemUTC());
+    }
+
+    public TryOnTokenResolver(
+            String configuredHfToken,
+            boolean dotenvEnabled,
+            String dotenvPathsCsv,
+            Clock clock) {
         this.configuredHfToken = normalizeToken(configuredHfToken);
-        this.configuredReplicateToken = normalizeToken(configuredReplicateToken);
-        this.mockEnabled = mockEnabled;
         this.dotenvEnabled = dotenvEnabled;
+        this.clock = clock;
         this.dotenvPaths = dotenvPathsCsv == null || dotenvPathsCsv.isBlank()
                 ? List.of()
                 : Arrays.stream(dotenvPathsCsv.split(","))
@@ -54,70 +65,122 @@ public class TryOnTokenResolver {
                 .toList();
     }
 
-    public boolean isMockEnabled() {
-        return mockEnabled || "mock".equalsIgnoreCase(configuredProvider);
-    }
-
     public String getHuggingFaceToken() {
-        if (adminHuggingFaceToken != null) {
-            return adminHuggingFaceToken;
-        }
-        if (isValidHfToken(configuredHfToken)) {
-            return configuredHfToken;
-        }
-        return readFromDotenv("HF_TOKEN")
-                .filter(TryOnTokenResolver::isValidHfToken)
-                .orElse("");
+        List<String> tokens = effectiveTokens();
+        return tokens.isEmpty() ? "" : tokens.get(0);
     }
 
     public boolean isHuggingFaceConfigured() {
-        return !getHuggingFaceToken().isEmpty();
+        return !effectiveTokens().isEmpty();
     }
 
-    public String getReplicateToken() {
-        if (adminReplicateToken != null) {
-            return adminReplicateToken;
+    public void setAdminHuggingFaceToken(String huggingFaceToken) {
+        setAdminHuggingFaceTokens(huggingFaceToken == null || huggingFaceToken.isBlank()
+                ? List.of()
+                : List.of(huggingFaceToken.trim()));
+    }
+
+    public synchronized void setAdminHuggingFaceTokens(List<String> huggingFaceTokens) {
+        List<String> tokens = huggingFaceTokens == null
+                ? List.of()
+                : huggingFaceTokens.stream()
+                        .map(TryOnTokenResolver::normalizeToken)
+                        .filter(TryOnTokenResolver::isValidHfToken)
+                        .toList();
+        if (!adminHuggingFaceTokens.equals(tokens)) {
+            adminHuggingFaceTokens = List.copyOf(tokens);
+            resetRotation();
         }
-        if (isValidReplicateToken(configuredReplicateToken)) {
-            return configuredReplicateToken;
+    }
+
+    public List<String> getAdminHuggingFaceTokens() {
+        return adminHuggingFaceTokens;
+    }
+
+    public synchronized TokenSelection resolveCurrentToken() {
+        List<String> tokens = effectiveTokens();
+        if (tokens.isEmpty()) {
+            return null;
         }
-        return readFromDotenv("REPLICATE_API_TOKEN")
-                .filter(TryOnTokenResolver::isValidReplicateToken)
-                .orElse("");
+
+        int primaryCount = Math.min(PRIMARY_TOKEN_LIMIT, tokens.size());
+        Instant now = clock.instant();
+        advanceCycle(now, primaryCount);
+
+        if (activeBackupIndex != null) {
+            if (now.isBefore(activeBackupUntil)) {
+                return selection(tokens, activeBackupIndex, TokenRole.BACKUP,
+                        secondsUntil(now, activeBackupUntil));
+            }
+            activeBackupIndex = null;
+            activeBackupUntil = null;
+        }
+
+        long cycleElapsed = Duration.between(cycleStartedAt, now).getSeconds();
+        long slotElapsed = cycleElapsed % TOKEN_SLOT_SECONDS;
+        int primaryIndex = (int) ((cycleElapsed / TOKEN_SLOT_SECONDS) % primaryCount);
+        if (limitedPrimaryIndexes.contains(primaryIndex)) {
+            return null;
+        }
+        return selection(tokens, primaryIndex, TokenRole.PRIMARY,
+                Math.max(1, TOKEN_SLOT_SECONDS - slotElapsed));
     }
 
-    public boolean isReplicateConfigured() {
-        return !getReplicateToken().isEmpty();
+    public synchronized void markTokenRateLimited(TokenSelection selection) {
+        if (selection == null) {
+            return;
+        }
+        List<String> tokens = effectiveTokens();
+        int primaryCount = Math.min(PRIMARY_TOKEN_LIMIT, tokens.size());
+        if (primaryCount == 0) {
+            return;
+        }
+        Instant now = clock.instant();
+        advanceCycle(now, primaryCount);
+
+        int tokenIndex = selection.index() - 1;
+        if (tokenIndex < 0 || tokenIndex >= tokens.size()
+                || !tokens.get(tokenIndex).equals(selection.token())) {
+            return;
+        }
+        if (selection.role() == TokenRole.PRIMARY) {
+            long cycleElapsed = Duration.between(cycleStartedAt, now).getSeconds();
+            int currentPrimaryIndex = (int) ((cycleElapsed / TOKEN_SLOT_SECONDS) % primaryCount);
+            if (tokenIndex != currentPrimaryIndex) {
+                return;
+            }
+            limitedPrimaryIndexes.add(tokenIndex);
+        } else if (tokenIndex >= primaryCount
+                && activeBackupIndex != null
+                && activeBackupIndex == tokenIndex
+                && activeBackupUntil != null
+                && now.isBefore(activeBackupUntil)) {
+            usedBackupIndexes.add(tokenIndex);
+            activeBackupIndex = null;
+            activeBackupUntil = null;
+        } else {
+            return;
+        }
+
+        if (activeBackupIndex == null) {
+            activateNextBackup(tokens, primaryCount, now);
+        }
     }
 
-    public void setAdminTokens(String huggingFaceToken, String replicateToken) {
-        this.adminHuggingFaceToken = huggingFaceToken;
-        this.adminReplicateToken = replicateToken;
+    public synchronized int getRotationTokenCount() {
+        return Math.min(PRIMARY_TOKEN_LIMIT, effectiveTokens().size());
     }
 
-    /**
-     * Selects the active try-on execution provider.
-     * In {@code auto} mode, prefers Hugging Face when {@code HF_TOKEN} is configured,
-     * falling back to Replicate when {@code REPLICATE_API_TOKEN} is present.
-     */
+    public synchronized int getBackupTokenCount() {
+        return Math.max(0, effectiveTokens().size() - PRIMARY_TOKEN_LIMIT);
+    }
+
+    public synchronized int getConfiguredTokenCount() {
+        return effectiveTokens().size();
+    }
+
     public String resolveProvider() {
-        if (isMockEnabled()) {
-            return PROVIDER_MOCK;
-        }
-        String mode = configuredProvider.toLowerCase(Locale.ROOT);
-        if ("huggingface".equals(mode) || "hf".equals(mode)) {
-            return PROVIDER_HUGGINGFACE;
-        }
-        if ("replicate".equals(mode)) {
-            return PROVIDER_REPLICATE;
-        }
-        if (isHuggingFaceConfigured()) {
-            return PROVIDER_HUGGINGFACE;
-        }
-        if (isReplicateConfigured()) {
-            return PROVIDER_REPLICATE;
-        }
-        return PROVIDER_NONE;
+        return isHuggingFaceConfigured() ? PROVIDER_HUGGINGFACE : PROVIDER_NONE;
     }
 
     public String maskToken(String token) {
@@ -147,6 +210,70 @@ public class TryOnTokenResolver {
             }
         }
         return Optional.empty();
+    }
+
+    private synchronized List<String> effectiveTokens() {
+        if (!adminHuggingFaceTokens.isEmpty()) {
+            return adminHuggingFaceTokens;
+        }
+        if (isValidHfToken(configuredHfToken)) {
+            return List.of(configuredHfToken);
+        }
+        return readFromDotenv("HF_TOKEN")
+                .filter(TryOnTokenResolver::isValidHfToken)
+                .map(List::of)
+                .orElseGet(List::of);
+    }
+
+    private void advanceCycle(Instant now, int primaryCount) {
+        if (cycleStartedAt == null) {
+            cycleStartedAt = now;
+            return;
+        }
+        long cycleLength = TOKEN_SLOT_SECONDS * primaryCount;
+        long elapsed = Duration.between(cycleStartedAt, now).getSeconds();
+        if (elapsed < 0) {
+            resetRotation();
+            return;
+        }
+        long completedCycles = elapsed / cycleLength;
+        if (completedCycles > 0) {
+            cycleStartedAt = cycleStartedAt.plusSeconds(completedCycles * cycleLength);
+            limitedPrimaryIndexes.clear();
+            usedBackupIndexes.clear();
+        }
+    }
+
+    private void activateNextBackup(List<String> tokens, int primaryCount, Instant now) {
+        for (int index = primaryCount; index < tokens.size(); index++) {
+            if (!usedBackupIndexes.contains(index)) {
+                usedBackupIndexes.add(index);
+                activeBackupIndex = index;
+                activeBackupUntil = now.plusSeconds(TOKEN_SLOT_SECONDS);
+                return;
+            }
+        }
+    }
+
+    private TokenSelection selection(
+            List<String> tokens,
+            int zeroBasedIndex,
+            TokenRole role,
+            long secondsRemaining) {
+        return new TokenSelection(tokens.get(zeroBasedIndex), zeroBasedIndex + 1, role, secondsRemaining);
+    }
+
+    private static long secondsUntil(Instant now, Instant until) {
+        long seconds = Duration.between(now, until).getSeconds();
+        return Math.max(1, seconds);
+    }
+
+    private void resetRotation() {
+        cycleStartedAt = clock.instant();
+        limitedPrimaryIndexes.clear();
+        usedBackupIndexes.clear();
+        activeBackupIndex = null;
+        activeBackupUntil = null;
     }
 
     static Optional<String> parseKeyFromFile(Path path, String targetKey) {
@@ -204,17 +331,18 @@ public class TryOnTokenResolver {
         return trimmed;
     }
 
-    private static boolean isValidHfToken(String token) {
+    public static boolean isValidHfToken(String token) {
         return token != null
                 && !token.isBlank()
                 && !token.contains("your_hf")
                 && !token.contains("placeholder");
     }
 
-    private static boolean isValidReplicateToken(String token) {
-        return token != null
-                && !token.isBlank()
-                && !token.contains("your_replicate")
-                && !token.contains("placeholder");
+    public enum TokenRole {
+        PRIMARY,
+        BACKUP
     }
+
+    public record TokenSelection(String token, int index, TokenRole role, long secondsRemaining) {}
+
 }

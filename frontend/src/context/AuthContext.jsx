@@ -1,8 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { API_BASE_URL } from '../api';
+import { API_BASE_URL, setUserAuthToken } from '../api';
 
 const AuthContext = createContext(null);
-const TOKEN_KEY = 'sfit-user-token';
 
 async function readJson(response) {
   try {
@@ -13,23 +12,22 @@ async function readJson(response) {
 }
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => sessionStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
   const [quota, setQuota] = useState(null);
-  const [isLoading, setIsLoading] = useState(Boolean(sessionStorage.getItem(TOKEN_KEY)));
+  const [isLoading, setIsLoading] = useState(false);
 
   const logout = useCallback(() => {
-    sessionStorage.removeItem(TOKEN_KEY);
+    setUserAuthToken(null);
     setToken(null);
     setUser(null);
     setQuota(null);
   }, []);
 
   const refreshQuota = useCallback(async () => {
-    const activeToken = sessionStorage.getItem(TOKEN_KEY);
-    if (!activeToken) return null;
+    if (!token) return null;
     const response = await fetch(`${API_BASE_URL}/auth/quota`, {
-      headers: { Authorization: `Bearer ${activeToken}` }
+      headers: { Authorization: `Bearer ${token}` }
     });
     const data = await readJson(response);
     if (response.status === 401) {
@@ -41,7 +39,7 @@ export function AuthProvider({ children }) {
     }
     setQuota(data);
     return data;
-  }, [logout]);
+  }, [logout, token]);
 
   useEffect(() => {
     if (!token) {
@@ -85,7 +83,7 @@ export function AuthProvider({ children }) {
     if (!response.ok || !data.token) {
       throw new Error(data.message || 'Unable to sign in. Check your username and password.');
     }
-    sessionStorage.setItem(TOKEN_KEY, data.token);
+    setUserAuthToken(data.token);
     setToken(data.token);
     setUser(data.user);
     setQuota(data.quota);

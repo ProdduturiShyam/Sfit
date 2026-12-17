@@ -3,7 +3,8 @@ package com.sfit.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sfit.config.TryOnTokenResolver;
-import com.sfit.exception.ReplicateApiException;
+import com.sfit.exception.TryOnRateLimitException;
+import com.sfit.exception.TryOnProviderException;
 import com.sfit.garment.SafeHttpFetcher;
 import com.sfit.garment.UrlSafety;
 import org.slf4j.Logger;
@@ -102,15 +103,43 @@ public class HuggingFaceClientService {
             String garmentImageInput,
             String category,
             String garmentDescription) {
-        String hfToken = tokenResolver.getHuggingFaceToken();
-        if (hfToken.isBlank()) {
-            throw new ReplicateApiException(
-                    "HF_TOKEN is missing or not configured for Hugging Face IDM-VTON.");
+        TryOnRateLimitException lastLimit = null;
+        java.util.Set<Integer> attemptedTokenIndexes = new java.util.HashSet<>();
+        int maxAttempts = tokenResolver.getConfiguredTokenCount();
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
+            TryOnTokenResolver.TokenSelection selection = tokenResolver.resolveCurrentToken();
+            if (selection == null || !attemptedTokenIndexes.add(selection.index())) {
+                break;
+            }
+            try {
+                return runVirtualTryOnWithToken(
+                        humanImageInput,
+                        garmentImageInput,
+                        category,
+                        garmentDescription,
+                        selection.token());
+            } catch (TryOnRateLimitException ex) {
+                lastLimit = ex;
+                tokenResolver.markTokenRateLimited(selection);
+                log.warn("Hugging Face token {} reached a limit; trying the next available token.",
+                        tokenResolver.maskToken(selection.token()));
+            }
         }
+        if (lastLimit != null) {
+            throw lastLimit;
+        }
+        throw new TryOnProviderException(
+                "No Hugging Face token is currently available. Try again after the next rotation window.");
+    }
 
+    private String runVirtualTryOnWithToken(
+            String humanImageInput,
+            String garmentImageInput,
+            String category,
+            String garmentDescription,
+            String hfToken) {
         log.info("=================== [HUGGING FACE IDM-VTON START] ===================");
         log.info("Loaded HF Token (Masked): {}", tokenResolver.maskToken(hfToken));
-
         String spaceRoot = resolveSpaceRootUrl(hfToken);
         SpaceConfig spaceConfig = fetchSpaceConfig(spaceRoot, hfToken);
         String spaceJwt = fetchSpaceJwt(hfToken);
@@ -163,7 +192,10 @@ public class HuggingFaceClientService {
                     .build();
             HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() == 401 || resp.statusCode() == 403) {
-                throw new ReplicateApiException("Invalid HF_TOKEN or unauthorized access to Hugging Face Space " + cleanSpace);
+                throw new TryOnProviderException("Invalid HF_TOKEN or unauthorized access to Hugging Face Space " + cleanSpace);
+            }
+            if (resp.statusCode() == 402 || resp.statusCode() == 429) {
+                throw providerExceptionForStatus(resp.statusCode(), "Hugging Face token rate or quota limit reached.");
             }
             if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
                 JsonNode node = objectMapper.readTree(resp.body());
@@ -172,11 +204,11 @@ public class HuggingFaceClientService {
                     return stripTrailingSlash(host);
                 }
             }
-        } catch (ReplicateApiException ex) {
+        } catch (TryOnProviderException ex) {
             throw ex;
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            throw new ReplicateApiException("Hugging Face Space lookup interrupted", ie);
+            throw new TryOnProviderException("Hugging Face Space lookup interrupted", ie);
         } catch (Exception ex) {
             log.warn("Could not query HF Space host API ({}); falling back to {}", ex.getMessage(), DEFAULT_SPACE_HOST);
         }
@@ -197,13 +229,18 @@ public class HuggingFaceClientService {
                     .GET()
                     .build();
             HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (resp.statusCode() == 402 || resp.statusCode() == 429) {
+                throw providerExceptionForStatus(resp.statusCode(), "Hugging Face token rate or quota limit reached.");
+            }
             if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
                 String jwt = objectMapper.readTree(resp.body()).path("token").asText("").trim();
                 return jwt.isEmpty() ? null : jwt;
             }
+        } catch (TryOnProviderException ex) {
+            throw ex;
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            throw new ReplicateApiException("Hugging Face Space JWT request interrupted", ie);
+            throw new TryOnProviderException("Hugging Face Space JWT request interrupted", ie);
         } catch (Exception ex) {
             log.debug("Optional Space JWT lookup skipped: {}", ex.getMessage());
         }
@@ -221,10 +258,12 @@ public class HuggingFaceClientService {
                     .build();
             HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() == 401 || resp.statusCode() == 403) {
-                throw new ReplicateApiException("Invalid HF_TOKEN or unauthorized access to Hugging Face Space.");
+                throw new TryOnProviderException("Invalid HF_TOKEN or unauthorized access to Hugging Face Space.");
             }
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-                throw new ReplicateApiException("Hugging Face Space /config returned HTTP " + resp.statusCode());
+                throw providerExceptionForStatus(
+                        resp.statusCode(),
+                        "Hugging Face Space /config returned HTTP " + resp.statusCode());
             }
 
             JsonNode rootNode = objectMapper.readTree(resp.body());
@@ -242,16 +281,16 @@ public class HuggingFaceClientService {
                 }
             }
             if (tryOnFnIndex < 0) {
-                throw new ReplicateApiException("Hugging Face Space does not expose a /tryon dependency.");
+                throw new TryOnProviderException("Hugging Face Space does not expose a /tryon dependency.");
             }
             return new SpaceConfig(apiPrefix, tryOnFnIndex);
-        } catch (ReplicateApiException ex) {
+        } catch (TryOnProviderException ex) {
             throw ex;
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            throw new ReplicateApiException("Hugging Face config lookup interrupted", ie);
+            throw new TryOnProviderException("Hugging Face config lookup interrupted", ie);
         } catch (Exception ex) {
-            throw new ReplicateApiException("Failed to load Hugging Face Space config: " + ex.getMessage(), ex);
+            throw new TryOnProviderException("Failed to load Hugging Face Space config: " + ex.getMessage(), ex);
         }
     }
 
@@ -266,23 +305,23 @@ public class HuggingFaceClientService {
         try {
             SafeHttpFetcher.DownloadedBytes downloaded = safeHttpFetcher.fetchBytes(candidate, policy, MAX_GARMENT_BYTES);
             if (downloaded.bytes() == null || downloaded.bytes().length == 0) {
-                throw new ReplicateApiException("Downloaded garment image was empty.");
+                throw new TryOnProviderException("Downloaded garment image was empty.");
             }
             String mime = cleanMimeType(downloaded.contentType(), "image/jpeg");
             return new DecodedImage(downloaded.bytes(), "garment" + extensionForMime(mime), mime);
         } catch (IllegalArgumentException ex) {
-            throw new ReplicateApiException("Invalid or unreachable garment image URL: " + ex.getMessage(), ex);
+            throw new TryOnProviderException("Invalid or unreachable garment image URL: " + ex.getMessage(), ex);
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            throw new ReplicateApiException("Garment image download interrupted", ie);
+            throw new TryOnProviderException("Garment image download interrupted", ie);
         } catch (IOException ex) {
-            throw new ReplicateApiException("Failed to download garment image: " + ex.getMessage(), ex);
+            throw new TryOnProviderException("Failed to download garment image: " + ex.getMessage(), ex);
         }
     }
 
     private DecodedImage decodeDataUriImage(String input, String prefix) {
         if (input == null || input.isBlank()) {
-            throw new ReplicateApiException("Missing " + prefix + " image data.");
+            throw new TryOnProviderException("Missing " + prefix + " image data.");
         }
         String trimmed = input.trim();
         String mimeType = "image/jpeg";
@@ -290,7 +329,7 @@ public class HuggingFaceClientService {
         if (trimmed.startsWith("data:")) {
             int comma = trimmed.indexOf(',');
             if (comma < 0) {
-                throw new ReplicateApiException("Malformed data URI for " + prefix + " image.");
+                throw new TryOnProviderException("Malformed data URI for " + prefix + " image.");
             }
             String meta = trimmed.substring(5, comma);
             int semi = meta.indexOf(';');
@@ -304,10 +343,10 @@ public class HuggingFaceClientService {
         try {
             decoded = Base64.getMimeDecoder().decode(base64Part);
         } catch (IllegalArgumentException ex) {
-            throw new ReplicateApiException("Invalid base64 encoding for " + prefix + " image.", ex);
+            throw new TryOnProviderException("Invalid base64 encoding for " + prefix + " image.", ex);
         }
         if (decoded.length == 0) {
-            throw new ReplicateApiException("Empty " + prefix + " image uploaded.");
+            throw new TryOnProviderException("Empty " + prefix + " image uploaded.");
         }
         return new DecodedImage(decoded, prefix + extensionForMime(mimeType), mimeType);
     }
@@ -326,18 +365,20 @@ public class HuggingFaceClientService {
         try {
             HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() == 401 || resp.statusCode() == 403) {
-                throw new ReplicateApiException("Invalid HF_TOKEN or unauthorized upload to Hugging Face Space.");
+                throw new TryOnProviderException("Invalid HF_TOKEN or unauthorized upload to Hugging Face Space.");
             }
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-                throw new ReplicateApiException("Hugging Face /upload returned HTTP " + resp.statusCode());
+                throw providerExceptionForStatus(
+                        resp.statusCode(),
+                        "Hugging Face /upload returned HTTP " + resp.statusCode());
             }
             JsonNode arr = objectMapper.readTree(resp.body());
             if (!arr.isArray() || arr.isEmpty()) {
-                throw new ReplicateApiException("Hugging Face /upload returned unexpected payload.");
+                throw new TryOnProviderException("Hugging Face /upload returned unexpected payload.");
             }
             String serverPath = arr.get(0).asText("");
             if (serverPath.isBlank()) {
-                throw new ReplicateApiException("Hugging Face /upload returned blank file path.");
+                throw new TryOnProviderException("Hugging Face /upload returned blank file path.");
             }
             Map<String, Object> fileData = new LinkedHashMap<>();
             fileData.put("path", serverPath);
@@ -346,13 +387,13 @@ public class HuggingFaceClientService {
             fileData.put("mime_type", image.mimeType());
             fileData.put("meta", Map.of("_type", "gradio.FileData"));
             return fileData;
-        } catch (ReplicateApiException ex) {
+        } catch (TryOnProviderException ex) {
             throw ex;
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            throw new ReplicateApiException("Hugging Face file upload interrupted", ie);
+            throw new TryOnProviderException("Hugging Face file upload interrupted", ie);
         } catch (Exception ex) {
-            throw new ReplicateApiException("Failed to upload image to Hugging Face Space: " + ex.getMessage(), ex);
+            throw new TryOnProviderException("Failed to upload image to Hugging Face Space: " + ex.getMessage(), ex);
         }
     }
 
@@ -402,23 +443,25 @@ public class HuggingFaceClientService {
 
             HttpResponse<String> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() == 503) {
-                throw new ReplicateApiException("Hugging Face IDM-VTON queue is full. Please try again shortly.");
+                throw new TryOnProviderException("Hugging Face IDM-VTON queue is full. Please try again shortly.");
             }
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-                throw new ReplicateApiException("Hugging Face /queue/join returned HTTP " + resp.statusCode());
+                throw providerExceptionForStatus(
+                        resp.statusCode(),
+                        "Hugging Face /queue/join returned HTTP " + resp.statusCode());
             }
             String eventId = objectMapper.readTree(resp.body()).path("event_id").asText("").trim();
             if (eventId.isEmpty()) {
-                throw new ReplicateApiException("Hugging Face /queue/join did not return an event_id.");
+                throw new TryOnProviderException("Hugging Face /queue/join did not return an event_id.");
             }
             return eventId;
-        } catch (ReplicateApiException ex) {
+        } catch (TryOnProviderException ex) {
             throw ex;
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            throw new ReplicateApiException("Hugging Face queue join interrupted", ie);
+            throw new TryOnProviderException("Hugging Face queue join interrupted", ie);
         } catch (Exception ex) {
-            throw new ReplicateApiException("Failed to join Hugging Face IDM-VTON queue: " + ex.getMessage(), ex);
+            throw new TryOnProviderException("Failed to join Hugging Face IDM-VTON queue: " + ex.getMessage(), ex);
         }
     }
 
@@ -450,7 +493,9 @@ public class HuggingFaceClientService {
             HttpResponse<InputStream> resp = httpClient.send(req, HttpResponse.BodyHandlers.ofInputStream());
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                 resp.body().close();
-                throw new ReplicateApiException("Hugging Face /queue/data returned HTTP " + resp.statusCode());
+                throw providerExceptionForStatus(
+                        resp.statusCode(),
+                        "Hugging Face /queue/data returned HTTP " + resp.statusCode());
             }
 
             try (BufferedReader reader = new BufferedReader(
@@ -458,7 +503,7 @@ public class HuggingFaceClientService {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     if (Instant.now().isAfter(deadline)) {
-                        throw new ReplicateApiException(
+                        throw new TryOnProviderException(
                                 "Hugging Face model prediction timed out after " + timeoutSeconds + " seconds.");
                     }
                     if (!line.startsWith("data:")) {
@@ -476,11 +521,11 @@ public class HuggingFaceClientService {
 
                     String msgType = msg.path("msg").asText("");
                     if ("queue_full".equals(msgType)) {
-                        throw new ReplicateApiException("Hugging Face IDM-VTON queue is full. Please try again.");
+                        throw new TryOnProviderException("Hugging Face IDM-VTON queue is full. Please try again.");
                     }
                     if ("unexpected_error".equals(msgType) || "broken_connection".equals(msgType)) {
                         String detail = msg.path("message").asText("Hugging Face Space connection error.");
-                        throw new ReplicateApiException(detail);
+                        throw providerExceptionForMessage(detail);
                     }
                     if ("process_completed".equals(msgType)) {
                         return extractOutputImageUrl(msg, apiBase);
@@ -490,15 +535,15 @@ public class HuggingFaceClientService {
                     }
                 }
             }
-            throw new ReplicateApiException(
+            throw new TryOnProviderException(
                     "Hugging Face IDM-VTON stream ended before returning an image.");
-        } catch (ReplicateApiException ex) {
+        } catch (TryOnProviderException ex) {
             throw ex;
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            throw new ReplicateApiException("Hugging Face SSE stream interrupted", ie);
+            throw new TryOnProviderException("Hugging Face SSE stream interrupted", ie);
         } catch (Exception ex) {
-            throw new ReplicateApiException("Hugging Face try-on failed: " + ex.getMessage(), ex);
+            throw new TryOnProviderException("Hugging Face try-on failed: " + ex.getMessage(), ex);
         }
     }
 
@@ -506,11 +551,11 @@ public class HuggingFaceClientService {
         JsonNode output = msg.path("output");
         if (!msg.path("success").asBoolean(false) || output.has("error")) {
             String err = output.path("error").asText(msg.path("message").asText("IDM-VTON inference failed."));
-            throw new ReplicateApiException("Hugging Face IDM-VTON error: " + err);
+            throw providerExceptionForMessage("Hugging Face IDM-VTON error: " + err);
         }
         JsonNode dataArr = output.path("data");
         if (!dataArr.isArray() || dataArr.isEmpty()) {
-            throw new ReplicateApiException("Hugging Face IDM-VTON returned empty output.");
+            throw new TryOnProviderException("Hugging Face IDM-VTON returned empty output.");
         }
         JsonNode first = dataArr.get(0);
         if (first.isTextual() && !first.asText().isBlank()) {
@@ -524,7 +569,7 @@ public class HuggingFaceClientService {
         if (!url.isEmpty()) {
             return url;
         }
-        throw new ReplicateApiException("Hugging Face IDM-VTON output did not contain an image URL.");
+        throw new TryOnProviderException("Hugging Face IDM-VTON output did not contain an image URL.");
     }
 
     private String downloadGeneratedImageAsDataUrl(String imageUrl, String spaceRoot, String hfToken) {
@@ -532,7 +577,7 @@ public class HuggingFaceClientService {
         try {
             targetUri = URI.create(imageUrl);
         } catch (IllegalArgumentException ex) {
-            throw new ReplicateApiException("Invalid generated image URL from Hugging Face.");
+            throw new TryOnProviderException("Invalid generated image URL from Hugging Face.");
         }
 
         URI rootUri = URI.create(spaceRoot);
@@ -540,7 +585,7 @@ public class HuggingFaceClientService {
         if (!isSameOrigin) {
             UrlSafety.Result check = UrlSafety.check(imageUrl, new UrlSafety.Policy().allowPrivateHosts(allowPrivateGarmentUrls));
             if (!check.isAllowed()) {
-                throw new ReplicateApiException("Blocked unsafe output image URL from Space: " + check.reason());
+                throw new TryOnProviderException("Blocked unsafe output image URL from Space: " + check.reason());
             }
             targetUri = check.uri();
         }
@@ -557,7 +602,9 @@ public class HuggingFaceClientService {
             HttpResponse<InputStream> resp = httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofInputStream());
             if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
                 resp.body().close();
-                throw new ReplicateApiException("Unable to download generated IDM-VTON image (HTTP " + resp.statusCode() + ")");
+                throw providerExceptionForStatus(
+                        resp.statusCode(),
+                        "Unable to download generated IDM-VTON image (HTTP " + resp.statusCode() + ")");
             }
             String contentType = cleanMimeType(
                     resp.headers().firstValue("content-type").orElse("image/png"),
@@ -568,16 +615,16 @@ public class HuggingFaceClientService {
                 bytes = in.readNBytes(MAX_OUTPUT_BYTES);
             }
             if (bytes.length == 0) {
-                throw new ReplicateApiException("Generated IDM-VTON image was empty.");
+                throw new TryOnProviderException("Generated IDM-VTON image was empty.");
             }
             return "data:" + contentType + ";base64," + Base64.getEncoder().encodeToString(bytes);
-        } catch (ReplicateApiException ex) {
+        } catch (TryOnProviderException ex) {
             throw ex;
         } catch (InterruptedException ie) {
             Thread.currentThread().interrupt();
-            throw new ReplicateApiException("Downloading generated image interrupted", ie);
+            throw new TryOnProviderException("Downloading generated image interrupted", ie);
         } catch (Exception ex) {
-            throw new ReplicateApiException("Unable to download generated IDM-VTON image: " + ex.getMessage(), ex);
+            throw new TryOnProviderException("Unable to download generated IDM-VTON image: " + ex.getMessage(), ex);
         }
     }
 
@@ -644,6 +691,28 @@ public class HuggingFaceClientService {
             return ".webp";
         }
         return ".jpg";
+    }
+
+    private static TryOnProviderException providerExceptionForStatus(int statusCode, String message) {
+        if (statusCode == 402 || statusCode == 429) {
+            return new TryOnRateLimitException(message);
+        }
+        return new TryOnProviderException(message);
+    }
+
+    private static TryOnProviderException providerExceptionForMessage(String message) {
+        String normalized = message == null ? "" : message.toLowerCase(Locale.ROOT);
+        if (normalized.contains("rate limit")
+                || normalized.contains("rate-limit")
+                || normalized.contains("rate_limit")
+                || normalized.contains("too many requests")
+                || normalized.contains("quota exceeded")
+                || normalized.contains("exceeded your monthly")
+                || normalized.contains("credits exhausted")
+                || normalized.contains("payment required")) {
+            return new TryOnRateLimitException(message);
+        }
+        return new TryOnProviderException(message);
     }
 
     private record SpaceConfig(String apiPrefix, int tryOnFnIndex) {}

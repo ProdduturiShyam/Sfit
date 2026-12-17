@@ -5,9 +5,23 @@ export const API_BASE_URL = RAW_BASE_URL
   ? (RAW_BASE_URL.endsWith('/api') ? RAW_BASE_URL : `${RAW_BASE_URL}/api`)
   : '/api';
 
+let userAuthToken = null;
+let adminAuthToken = null;
+
+export function setUserAuthToken(token) {
+  userAuthToken = token;
+}
+
 export function getUserAuthHeaders() {
-  const token = sessionStorage.getItem('sfit-user-token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  return userAuthToken ? { Authorization: `Bearer ${userAuthToken}` } : {};
+}
+
+export function getAdminAuthToken() {
+  return adminAuthToken;
+}
+
+export function setAdminAuthToken(token) {
+  adminAuthToken = token;
 }
 
 /**

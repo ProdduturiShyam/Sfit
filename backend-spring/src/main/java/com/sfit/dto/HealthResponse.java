@@ -7,8 +7,6 @@ public class HealthResponse {
     private String activeTryOnProvider;
     private String huggingFaceApiTokenStatus;
     private String huggingFaceTokenMasked;
-    private String replicateApiTokenStatus;
-    private String replicateTokenMasked;
     private String timestamp;
 
     public HealthResponse() {}
@@ -20,8 +18,6 @@ public class HealthResponse {
             String activeTryOnProvider,
             String huggingFaceApiTokenStatus,
             String huggingFaceTokenMasked,
-            String replicateApiTokenStatus,
-            String replicateTokenMasked,
             String timestamp) {
         this.status = status;
         this.app = app;
@@ -29,8 +25,6 @@ public class HealthResponse {
         this.activeTryOnProvider = activeTryOnProvider;
         this.huggingFaceApiTokenStatus = huggingFaceApiTokenStatus;
         this.huggingFaceTokenMasked = huggingFaceTokenMasked;
-        this.replicateApiTokenStatus = replicateApiTokenStatus;
-        this.replicateTokenMasked = replicateTokenMasked;
         this.timestamp = timestamp;
     }
 
@@ -45,8 +39,6 @@ public class HealthResponse {
         private String activeTryOnProvider;
         private String huggingFaceApiTokenStatus;
         private String huggingFaceTokenMasked;
-        private String replicateApiTokenStatus;
-        private String replicateTokenMasked;
         private String timestamp;
 
         public Builder status(String status) { this.status = status; return this; }
@@ -55,8 +47,6 @@ public class HealthResponse {
         public Builder activeTryOnProvider(String provider) { this.activeTryOnProvider = provider; return this; }
         public Builder huggingFaceApiTokenStatus(String status) { this.huggingFaceApiTokenStatus = status; return this; }
         public Builder huggingFaceTokenMasked(String token) { this.huggingFaceTokenMasked = token; return this; }
-        public Builder replicateApiTokenStatus(String status) { this.replicateApiTokenStatus = status; return this; }
-        public Builder replicateTokenMasked(String token) { this.replicateTokenMasked = token; return this; }
         public Builder timestamp(String timestamp) { this.timestamp = timestamp; return this; }
         public HealthResponse build() {
             return new HealthResponse(
@@ -66,8 +56,6 @@ public class HealthResponse {
                     activeTryOnProvider,
                     huggingFaceApiTokenStatus,
                     huggingFaceTokenMasked,
-                    replicateApiTokenStatus,
-                    replicateTokenMasked,
                     timestamp
             );
         }
@@ -85,10 +73,6 @@ public class HealthResponse {
     public void setHuggingFaceApiTokenStatus(String huggingFaceApiTokenStatus) { this.huggingFaceApiTokenStatus = huggingFaceApiTokenStatus; }
     public String getHuggingFaceTokenMasked() { return huggingFaceTokenMasked; }
     public void setHuggingFaceTokenMasked(String huggingFaceTokenMasked) { this.huggingFaceTokenMasked = huggingFaceTokenMasked; }
-    public String getReplicateApiTokenStatus() { return replicateApiTokenStatus; }
-    public void setReplicateApiTokenStatus(String replicateApiTokenStatus) { this.replicateApiTokenStatus = replicateApiTokenStatus; }
-    public String getReplicateTokenMasked() { return replicateTokenMasked; }
-    public void setReplicateTokenMasked(String replicateTokenMasked) { this.replicateTokenMasked = replicateTokenMasked; }
     public String getTimestamp() { return timestamp; }
     public void setTimestamp(String timestamp) { this.timestamp = timestamp; }
 }

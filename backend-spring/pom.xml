@@ -44,7 +44,7 @@
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
 
-    <!-- WebFlux for reactive WebClient (Replicate API integration) -->
+    <!-- WebFlux for reactive WebClient -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webflux</artifactId>

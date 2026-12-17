@@ -30,13 +30,17 @@ class SecurityIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Test
-    void publicEndpointsDoNotRequireAuthAndIncludeSecurityHeaders() throws Exception {
+    void healthIsPublicButProductApiRequiresAuth() throws Exception {
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("X-Frame-Options", "DENY"));
 
         mockMvc.perform(get("/api/products"))
+                .andExpect(status().isUnauthorized());
+
+        String userToken = "Bearer " + jwtTokenService.generateToken("usr_catalog", "user1", "USER");
+        mockMvc.perform(get("/api/products").header(HttpHeaders.AUTHORIZATION, userToken))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/actuator/health"))
@@ -46,16 +50,19 @@ class SecurityIntegrationTest {
     @Test
     void allowsConfiguredVercelCorsOriginsAndRejectsUntrustedOrigin() throws Exception {
         mockMvc.perform(get("/api/products")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtTokenService.generateToken("cors_user", "user1", "USER"))
                         .header(HttpHeaders.ORIGIN, "https://virtual-try-on-liard.vercel.app"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "https://virtual-try-on-liard.vercel.app"));
 
         mockMvc.perform(get("/api/products")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtTokenService.generateToken("cors_user", "user1", "USER"))
                         .header(HttpHeaders.ORIGIN, "https://virtual-try-on-preview.vercel.app"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "https://virtual-try-on-preview.vercel.app"));
 
         mockMvc.perform(get("/api/products")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtTokenService.generateToken("cors_user", "user1", "USER"))
                         .header(HttpHeaders.ORIGIN, "https://evil.example.com"))
                 .andExpect(status().isForbidden());
     }

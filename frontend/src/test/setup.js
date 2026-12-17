@@ -2,11 +2,14 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import axe from 'axe-core';
+import { setAdminAuthToken, setUserAuthToken } from '../api';
 
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
   window.sessionStorage.clear();
+  setUserAuthToken(null);
+  setAdminAuthToken(null);
   vi.restoreAllMocks();
 });
 

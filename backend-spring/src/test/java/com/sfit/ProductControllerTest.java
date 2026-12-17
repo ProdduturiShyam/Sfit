@@ -5,6 +5,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
+import com.sfit.security.JwtTokenService;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -17,9 +19,16 @@ class ProductControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private JwtTokenService jwtTokenService;
+
+    private MockHttpServletRequestBuilder authenticatedGet(String path) {
+        return get(path).header("Authorization", "Bearer " + jwtTokenService.generateToken("product-test-user", "user1", "USER"));
+    }
+
     @Test
     void testGetAllProducts() throws Exception {
-        mockMvc.perform(get("/api/products"))
+        mockMvc.perform(authenticatedGet("/api/products"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.count", greaterThanOrEqualTo(13)))
@@ -28,7 +37,7 @@ class ProductControllerTest {
 
     @Test
     void testGetProductsFilterCategory() throws Exception {
-        mockMvc.perform(get("/api/products").param("category", "Men's Shirts"))
+        mockMvc.perform(authenticatedGet("/api/products").param("category", "Men's Shirts"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.count", greaterThanOrEqualTo(1)));
@@ -36,14 +45,14 @@ class ProductControllerTest {
 
     @Test
     void testGetProductsSortPriceLow() throws Exception {
-        mockMvc.perform(get("/api/products").param("sort", "price-low"))
+        mockMvc.perform(authenticatedGet("/api/products").param("sort", "price-low"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
     }
 
     @Test
     void testGetProductByIdSuccess() throws Exception {
-        mockMvc.perform(get("/api/products/myntra_men_1"))
+        mockMvc.perform(authenticatedGet("/api/products/myntra_men_1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.product.id").value("myntra_men_1"))
@@ -52,7 +61,7 @@ class ProductControllerTest {
 
     @Test
     void testGetProductByIdNotFound() throws Exception {
-        mockMvc.perform(get("/api/products/non_existing_id"))
+        mockMvc.perform(authenticatedGet("/api/products/non_existing_id"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.message").value("Product not found"));

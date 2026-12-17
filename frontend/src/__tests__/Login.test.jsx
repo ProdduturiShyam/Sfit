@@ -3,9 +3,44 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Login from '../pages/Login';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider, useAuth } from '../context/AuthContext';
+import { getUserAuthHeaders } from '../api';
 
 describe('Login', () => {
+  it('keeps login credentials in memory instead of browser storage', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        token: 'temporary-user-token',
+        user: { id: 'user-id', username: 'test-user', role: 'USER' },
+        quota: null
+      })
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    function LoginProbe() {
+      const { login } = useAuth();
+      return <button type="button" onClick={() => login('test-user', 'test-password')}>Log in</button>;
+    }
+
+    render(
+      <MemoryRouter>
+        <AuthProvider>
+          <LoginProbe />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+
+    await waitFor(() => expect(getUserAuthHeaders()).toEqual({
+      Authorization: 'Bearer temporary-user-token'
+    }));
+    expect(window.sessionStorage.getItem('sfit-user-token')).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it('allows username or email login and only offers access requests to non-admin names', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/login']}>

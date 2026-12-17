@@ -21,20 +21,20 @@ class RateLimitIntegrationTest {
     private MockMvc mockMvc;
 
     @Test
-    void rateLimitsExcessiveAuthOtpRequests() throws Exception {
-        String req = "{\"phoneNumber\":\"9876543210\"}";
+    void rateLimitsExcessiveLoginRequests() throws Exception {
+        String req = "{\"username\":\"user1\",\"password\":\"wrong-password\"}";
 
-        mockMvc.perform(post("/api/auth/send-otp")
+        mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(req))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
 
-        mockMvc.perform(post("/api/auth/send-otp")
+        mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(req))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
 
-        mockMvc.perform(post("/api/auth/send-otp")
+        mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(req))
                 .andExpect(status().isTooManyRequests())
