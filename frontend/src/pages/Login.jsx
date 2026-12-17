@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, LockKeyhole, Sparkles } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function Login() {
@@ -58,7 +58,7 @@ export default function Login() {
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#D8C6A7]">SFit Virtual Try-On</p>
           <h1 className="mt-2 font-serif text-3xl font-bold">{showRequestForm ? 'Welcome' : 'Welcome back'}</h1>
           <p className="mt-2 text-sm text-white/70">
-            {showRequestForm ? 'Request access to create your account.' : 'Sign in to continue to your fitting room.'}
+            {showRequestForm ? 'New user — create your account.' : 'Sign in to continue to your fitting room.'}
           </p>
         </div>
 
@@ -129,9 +129,13 @@ export default function Login() {
                     setError('');
                     setRequestNotice('');
                   }}
-                  className="w-full rounded-full border border-[#D8D1C5] bg-white px-5 py-3 text-sm font-bold text-[#1A1817] hover:bg-[#FAF7F2]"
+                  className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-[#D8D1C5] bg-white px-5 py-3 text-sm font-bold text-[#1A1817] hover:bg-[#FAF7F2]"
                 >
-                  Request Access
+                  <span>New User?</span>
+                  <ArrowRight
+                    className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
                 </button>
               )}
 
