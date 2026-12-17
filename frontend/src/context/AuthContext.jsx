@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { API_BASE_URL, setUserAuthToken } from '../api';
+import { API_BASE_URL, getUserAuthToken, getUserAuthTokenExpiresAt, setUserAuthToken } from '../api';
 
 const AuthContext = createContext(null);
 
@@ -12,10 +12,10 @@ async function readJson(response) {
 }
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(null);
+  const [token, setToken] = useState(() => getUserAuthToken());
   const [user, setUser] = useState(null);
   const [quota, setQuota] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(() => Boolean(getUserAuthToken()));
 
   const logout = useCallback(() => {
     setUserAuthToken(null);
@@ -40,6 +40,17 @@ export function AuthProvider({ children }) {
     setQuota(data);
     return data;
   }, [logout, token]);
+
+  useEffect(() => {
+    if (!token) return undefined;
+    const expiresAt = getUserAuthTokenExpiresAt();
+    if (expiresAt === null) {
+      logout();
+      return undefined;
+    }
+    const timer = window.setTimeout(logout, Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [token, logout]);
 
   useEffect(() => {
     if (!token) {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Check, Clock3, KeyRound, Loader2, Plus, RefreshCw, ShieldCheck, Trash2, X } from 'lucide-react';
+import { AlertCircle, Check, Clock3, KeyRound, Loader2, Plus, RefreshCw, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -220,6 +220,9 @@ export default function AdminDashboard() {
             <p className="mt-2 text-sm text-[#6E675F]">Review access requests and manage user accounts, quotas, and usage history.</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link to="/" className="inline-flex items-center gap-2 rounded-full bg-[#1A1817] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#2D2A26]">
+              <Sparkles className="h-4 w-4 text-[#C59B27]" aria-hidden="true" /> Visit Site
+            </Link>
             <Link to="/admin" className="inline-flex items-center gap-2 rounded-full border border-[#D8D1C5] bg-white px-4 py-2.5 text-sm font-bold text-[#1A1817] hover:bg-[#FAF7F2]">
               <KeyRound className="h-4 w-4" aria-hidden="true" /> Manage API keys
             </Link>

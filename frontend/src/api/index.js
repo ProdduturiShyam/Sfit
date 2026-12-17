@@ -5,27 +5,57 @@ export const API_BASE_URL = RAW_BASE_URL
   ? (RAW_BASE_URL.endsWith('/api') ? RAW_BASE_URL : `${RAW_BASE_URL}/api`)
   : '/api';
 
-let userAuthToken = null;
-let adminAuthToken = null;
+export const AUTH_SESSION_DURATION_MS = 5 * 60 * 60 * 1000;
+
+const USER_TOKEN_KEY = 'sfit-user-token';
+const USER_TOKEN_EXPIRY_KEY = 'sfit-user-token-expires-at';
+const ADMIN_TOKEN_KEY = 'sfit-admin-token';
+const ADMIN_TOKEN_EXPIRY_KEY = 'sfit-admin-token-expires-at';
+
+function getStoredToken(tokenKey, expiryKey) {
+  const token = sessionStorage.getItem(tokenKey);
+  const expiresAt = Number(sessionStorage.getItem(expiryKey));
+  if (!token || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    sessionStorage.removeItem(tokenKey);
+    sessionStorage.removeItem(expiryKey);
+    return null;
+  }
+  return token;
+}
+
+function setStoredToken(tokenKey, expiryKey, token) {
+  if (!token) {
+    sessionStorage.removeItem(tokenKey);
+    sessionStorage.removeItem(expiryKey);
+    return;
+  }
+  sessionStorage.setItem(tokenKey, token);
+  sessionStorage.setItem(expiryKey, String(Date.now() + AUTH_SESSION_DURATION_MS));
+}
 
 export function setUserAuthToken(token) {
-  userAuthToken = token;
+  setStoredToken(USER_TOKEN_KEY, USER_TOKEN_EXPIRY_KEY, token);
 }
 
 export function getUserAuthToken() {
-  return userAuthToken;
+  return getStoredToken(USER_TOKEN_KEY, USER_TOKEN_EXPIRY_KEY);
+}
+
+export function getUserAuthTokenExpiresAt() {
+  return getUserAuthToken() ? Number(sessionStorage.getItem(USER_TOKEN_EXPIRY_KEY)) : null;
 }
 
 export function getUserAuthHeaders() {
-  return userAuthToken ? { Authorization: `Bearer ${userAuthToken}` } : {};
+  const token = getUserAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 export function getAdminAuthToken() {
-  return adminAuthToken;
+  return getStoredToken(ADMIN_TOKEN_KEY, ADMIN_TOKEN_EXPIRY_KEY);
 }
 
 export function setAdminAuthToken(token) {
-  adminAuthToken = token;
+  setStoredToken(ADMIN_TOKEN_KEY, ADMIN_TOKEN_EXPIRY_KEY, token);
 }
 
 /**

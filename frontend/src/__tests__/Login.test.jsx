@@ -4,10 +4,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import Login from '../pages/Login';
 import { AuthProvider, useAuth } from '../context/AuthContext';
-import { getUserAuthHeaders } from '../api';
+import { AUTH_SESSION_DURATION_MS, getUserAuthHeaders, getUserAuthToken } from '../api';
 
 describe('Login', () => {
-  it('keeps login credentials in memory instead of browser storage', async () => {
+  it('keeps the login session across refreshes for five hours', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -37,8 +37,20 @@ describe('Login', () => {
     await waitFor(() => expect(getUserAuthHeaders()).toEqual({
       Authorization: 'Bearer temporary-user-token'
     }));
-    expect(window.sessionStorage.getItem('sfit-user-token')).toBeNull();
+    expect(getUserAuthToken()).toBe('temporary-user-token');
+    expect(window.sessionStorage.getItem('sfit-user-token')).toBe('temporary-user-token');
+    const expiresAt = Number(window.sessionStorage.getItem('sfit-user-token-expires-at'));
+    expect(expiresAt).toBeGreaterThan(Date.now());
+    expect(expiresAt).toBeLessThanOrEqual(Date.now() + AUTH_SESSION_DURATION_MS);
     vi.unstubAllGlobals();
+  });
+
+  it('clears a saved token after its session expiry', () => {
+    window.sessionStorage.setItem('sfit-user-token', 'expired-token');
+    window.sessionStorage.setItem('sfit-user-token-expires-at', String(Date.now() - 1));
+
+    expect(getUserAuthToken()).toBeNull();
+    expect(window.sessionStorage.getItem('sfit-user-token')).toBeNull();
   });
 
   it('allows username or email login and only offers access requests to non-admin names', () => {

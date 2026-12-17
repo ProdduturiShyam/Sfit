@@ -30,6 +30,7 @@ function AppShell() {
   const isDashboardPage = location.pathname === '/admin/dashboard';
   const isAdminSettingsPage = location.pathname === '/admin';
   const isLoginPage = location.pathname === '/login';
+  const isTryOnFlow = ['/', '/capture', '/fitting', '/result'].includes(location.pathname);
   const showAppChrome = !isLoginPage && !isDashboardPage;
 
   if ((!isAdminPage || isDashboardPage) && isLoading) return <RouteLoader />;
@@ -39,7 +40,7 @@ function AppShell() {
   if (isDashboardPage && user?.role !== 'ADMIN') return <Navigate to="/" replace />;
   if (isAdminSettingsPage && user && user.role !== 'ADMIN') return <Navigate to="/" replace />;
   if (isLoginPage && user) return <Navigate to={user.role === 'ADMIN' ? '/admin/dashboard' : '/'} replace />;
-  if (!isAdminPage && user?.role === 'ADMIN') return <Navigate to="/admin/dashboard" replace />;
+  if (!isAdminPage && !isTryOnFlow && user?.role === 'ADMIN') return <Navigate to="/admin/dashboard" replace />;
   if (isAdminPage && !isDashboardPage && !isAdminSettingsPage && !isLoading && user?.role === 'ADMIN') {
     return <Navigate to="/admin/dashboard" replace />;
   }
