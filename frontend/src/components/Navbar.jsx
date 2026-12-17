@@ -1,16 +1,14 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Sparkles, Shirt, Layers, ShieldCheck } from 'lucide-react';
+import { Sparkles, Shirt, Layers } from 'lucide-react';
 
 export default function Navbar() {
   const location = useLocation();
-
   const isCatalog = location.pathname === '/';
   const isStudio =
     location.pathname.startsWith('/capture') ||
     location.pathname.startsWith('/fitting') ||
     location.pathname.startsWith('/result');
-  const isPremium = location.pathname.startsWith('/admin');
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#E8E2D5] bg-[#FAF8F5]/95 backdrop-blur-md transition-all">
@@ -60,15 +58,6 @@ export default function Navbar() {
           </Link>
         </nav>
 
-        <Link
-          to="/admin/login"
-          aria-current={isPremium ? 'page' : undefined}
-          className="group inline-flex shrink-0 items-center gap-2 rounded-full border border-[#C59B27]/70 bg-gradient-to-br from-[#2D2A26] to-[#1A1817] px-3.5 py-2 text-xs font-extrabold text-[#F4D783] shadow-md shadow-[#8C6D3F]/20 ring-1 ring-[#C59B27]/20 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E3BB4B] hover:shadow-lg hover:shadow-[#8C6D3F]/30 focus-visible:outline-offset-4 sm:px-4"
-        >
-          <ShieldCheck className="h-4 w-4 text-[#C59B27] transition-transform group-hover:scale-110" aria-hidden="true" />
-          <span>Premium</span>
-          <Sparkles className="h-3 w-3 text-[#C59B27]" aria-hidden="true" />
-        </Link>
       </div>
 
       {/* Mobile Navigation Bar */}

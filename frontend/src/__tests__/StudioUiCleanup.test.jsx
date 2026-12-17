@@ -16,7 +16,7 @@ function CurrentPath() {
 }
 
 describe('4-Step Studio UI Cleanup', () => {
-  it('Navbar hides AI FASHION badge, Sign In, Orders, and Bag', async () => {
+  it('Navbar hides the admin link, AI FASHION badge, Sign In, Orders, and Bag', async () => {
     const { container } = render(
       <MemoryRouter>
         <Navbar />
@@ -27,10 +27,7 @@ describe('4-Step Studio UI Cleanup', () => {
     expect(screen.getByText('AI Virtual Try-On for Clothes')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Garment Catalog/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Try-On Studio/i })).toBeInTheDocument();
-    const premiumLink = screen.getByRole('link', { name: /Premium/i });
-    expect(premiumLink.closest('nav')).toBeNull();
-    expect(screen.getByRole('banner').firstElementChild.lastElementChild).toBe(premiumLink);
-    expect(premiumLink).toHaveClass('bg-gradient-to-br');
+    expect(screen.queryByRole('link', { name: /Admin|Premium/i })).not.toBeInTheDocument();
 
     expect(screen.queryByText(/AI FASHION/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Sign In/i)).not.toBeInTheDocument();

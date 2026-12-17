@@ -39,7 +39,7 @@ export default function AdminLogin() {
           <ShieldCheck aria-hidden="true" />
         </div>
         <p className="text-xs font-bold uppercase tracking-[.18em] text-[#8C6D3F] mb-2">Restricted area</p>
-        <h1 className="font-serif text-4xl font-semibold text-[#1A1817] mb-2">Premium sign in</h1>
+        <h1 className="font-serif text-4xl font-semibold text-[#1A1817] mb-2">Admin sign in</h1>
         <p className="text-sm text-[#6E675F] mb-7">Sign in to manage server-side AI provider credentials.</p>
 
         <label className="block text-sm font-semibold text-[#34312C] mb-4">
@@ -80,7 +80,7 @@ export default function AdminLogin() {
           {loading ? 'Signing in…' : 'Sign in securely'}
         </button>
         <p className="mt-5 text-xs leading-relaxed text-[#6E675F]">
-          Premium credentials are configured on the backend and are never bundled with the frontend.
+          Admin credentials are configured on the backend and are never bundled with the frontend.
         </p>
         <Link to="/" className="inline-block mt-5 text-sm font-semibold text-[#6E5228] underline">Return to catalog</Link>
       </form>

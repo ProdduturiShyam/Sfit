@@ -79,7 +79,7 @@ export default function AdminSettings() {
           <button onClick={signOut} className="inline-flex items-center gap-2 rounded-full border border-[#E8E2D5] px-4 py-2 text-sm font-semibold text-[#39352F] hover:bg-[#F4EFE6]"><LogOut className="w-4 h-4"/> Sign out</button>
         </div>
         <div className="mb-8">
-          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#8C6D3F] mb-2">SFIT Premium</p>
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#8C6D3F] mb-2">SFIT Admin</p>
           <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-[#1A1817]">AI provider settings</h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#6E675F]">Provider secrets are sent only to the backend, encrypted before database storage, and never returned in full.</p>
         </div>
