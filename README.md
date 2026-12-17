@@ -27,7 +27,7 @@ Copy `.env.example` to `backend-spring/.env` for local development or configure 
 
 Local development defaults to in-memory H2, so saved API keys are lost when the backend stops. Use PostgreSQL/Neon when you need credentials and other application data to persist across restarts.
 
-- `HF_TOKEN` or `REPLICATE_API_TOKEN`: enable IDM-VTON provider integration.
+- `HF_TOKEN` or `REPLICATE_API_TOKEN`: enable IDM-VTON provider integration. Provider `auto` prefers Hugging Face when both tokens are configured; set `TRYON_PROVIDER=replicate` to force Replicate. Replicate uses the pinned `cuuupid/idm-vton` model version by default; set `REPLICATE_MODEL_VERSION` to override it when updating versions.
 - `SFIT_ADMIN_USERNAME` and `SFIT_ADMIN_PASSWORD`: configure administrator sign-in. The local development username is `Shyam`; set the password in the ignored backend `.env`.
 - `SFIT_API_KEY_ENCRYPTION_SECRET`: random secret of at least 32 characters used to encrypt API keys managed in the admin panel. Keep a backup; losing it prevents decrypting saved keys.
 - `JWT_SECRET`: stable random signing secret for authentication tokens.

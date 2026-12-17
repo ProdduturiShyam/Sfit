@@ -27,8 +27,11 @@ public class ReplicateClientService {
     @Value("${replicate.api.token:}")
     private String replicateApiToken;
 
-    @Value("${replicate.api.model-endpoint:https://api.replicate.com/v1/models/cuuupid/idm-vton/predictions}")
+    @Value("${replicate.api.model-endpoint:https://api.replicate.com/v1/predictions}")
     private String modelEndpoint;
+
+    @Value("${replicate.api.model-version:cuuupid/idm-vton:0513734a452173b8173e907e3a59d19a36266e55b48528559432bd21c7d7e985}")
+    private String modelVersion;
 
     @Value("${replicate.api.poll-base-url:https://api.replicate.com/v1/predictions/}")
     private String pollBaseUrl;
@@ -81,9 +84,9 @@ public class ReplicateClientService {
                 .garmentDes(garmentDescription != null && !garmentDescription.isBlank() ? garmentDescription : "casual shirt")
                 .build();
 
-        ReplicatePredictionRequest requestPayload = new ReplicatePredictionRequest(input);
+        ReplicatePredictionRequest requestPayload = new ReplicatePredictionRequest(modelVersion, input);
 
-        log.info("Sending POST request to Replicate API endpoint: {}", modelEndpoint);
+        log.info("Sending POST request to Replicate API endpoint: {} for model version {}", modelEndpoint, modelVersion);
 
         // 3. Initiate Prediction via WebClient
         ReplicatePredictionResponse initialResponse;
