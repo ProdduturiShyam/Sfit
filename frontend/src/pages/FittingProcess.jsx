@@ -6,10 +6,12 @@ import { Cpu, CheckCircle2, Loader2, Sparkles, AlertCircle, RefreshCw, ArrowLeft
 import ProgressStepper from '../components/ProgressStepper';
 import { useTryOn } from '../context/TryOnContext';
 import { processTryOn } from '../api';
+import { useAuth } from '../context/AuthContext';
 
 export default function FittingProcess() {
   const navigate = useNavigate();
   const { selectedProduct, capturedImages, userMeasurements, setTryOnResult, getCachedTryOnResult, setCachedTryOnResult, setActiveStep } = useTryOn();
+  const { refreshQuota } = useAuth();
 
   const [currentStage, setCurrentStage] = useState(0);
   const [errorMessage, setErrorMessage] = useState(null);
@@ -86,6 +88,7 @@ export default function FittingProcess() {
       });
     }, 5000);
 
+    let generationSubmitted = false;
     try {
       const targetSize = userMeasurements?.userSize || 'L';
 
@@ -98,6 +101,7 @@ export default function FittingProcess() {
         front: dataURLtoBlob(personImageSrc)
       };
 
+      generationSubmitted = true;
       const result = await processTryOn(payload);
 
       clearInterval(timer);
@@ -118,7 +122,17 @@ export default function FittingProcess() {
       clearInterval(timer);
       setIsProcessing(false);
       console.error('Fitting Pipeline Error:', err);
-      setErrorMessage(err.message || 'Virtual try-on generation failed. Please try again.');
+      if (err.status === 429 && err.retryAfterSeconds > 0) {
+        const minutes = Math.floor(err.retryAfterSeconds / 60);
+        const seconds = err.retryAfterSeconds % 60;
+        setErrorMessage(`You have used all 3 generations. Try again in ${minutes}:${String(seconds).padStart(2, '0')}.`);
+      } else {
+        setErrorMessage(err.message || 'Virtual try-on generation failed. Please try again.');
+      }
+    } finally {
+      if (generationSubmitted) {
+        refreshQuota().catch((quotaError) => console.error('Unable to refresh generation quota:', quotaError));
+      }
     }
   };
 

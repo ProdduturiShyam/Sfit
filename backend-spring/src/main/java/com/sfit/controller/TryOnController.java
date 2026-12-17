@@ -1,12 +1,16 @@
 package com.sfit.controller;
 
 import com.sfit.dto.tryon.TryOnResponse;
+import com.sfit.exception.GenerationLimitExceededException;
+import com.sfit.security.AuthenticatedUser;
+import com.sfit.service.GenerationQuotaService;
 import com.sfit.service.TryOnService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
@@ -14,9 +18,11 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 public class TryOnController {
 
     private final TryOnService tryOnService;
+    private final GenerationQuotaService quotaService;
 
-    public TryOnController(TryOnService tryOnService) {
+    public TryOnController(TryOnService tryOnService, GenerationQuotaService quotaService) {
         this.tryOnService = tryOnService;
+        this.quotaService = quotaService;
     }
 
     @PostMapping(consumes = { MediaType.MULTIPART_FORM_DATA_VALUE, MediaType.APPLICATION_OCTET_STREAM_VALUE })
@@ -31,8 +37,15 @@ public class TryOnController {
             @RequestParam(value = "garmentImage", required = false) String garmentImage,
             @RequestParam(value = "garmentName", required = false) String garmentName,
             @RequestParam(value = "frontBase64", required = false) String frontBase64,
+            @AuthenticationPrincipal AuthenticatedUser authUser,
             HttpServletRequest request) {
 
+        if (!"ADMIN".equalsIgnoreCase(authUser.role())) {
+            var quota = quotaService.consumeAttempt(authUser.userId());
+            if (quota.retryAfterSeconds() > 0) {
+                throw new GenerationLimitExceededException(quota.retryAfterSeconds());
+            }
+        }
         String baseUrl = ServletUriComponentsBuilder.fromRequestUri(request)
                 .replacePath(null)
                 .build()

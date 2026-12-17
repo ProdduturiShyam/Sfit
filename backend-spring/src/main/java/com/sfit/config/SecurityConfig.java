@@ -15,6 +15,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -67,17 +69,22 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health", "/actuator/health", "/actuator/info").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/products/**", "/uploads/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/send-otp", "/api/auth/verify-otp").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/products/**", "/uploads/**").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/access-requests").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/admin/session").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/chatbot", "/api/try-on", "/api/extract-url").permitAll()
                 .requestMatchers("/api/admin/**", "/h2-console/**").hasRole("ADMIN")
-                .requestMatchers("/api/auth/me", "/api/checkout", "/api/orders/**").authenticated()
+                .requestMatchers("/api/auth/**", "/api/checkout", "/api/orders/**").authenticated()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(rateLimitingFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
     }
 }

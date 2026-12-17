@@ -1,14 +1,39 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Sparkles, Shirt, Layers } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 export default function Navbar() {
   const location = useLocation();
+  const { user, quota, refreshQuota } = useAuth();
+  const [now, setNow] = React.useState(Date.now());
   const isCatalog = location.pathname === '/';
+  const isAdmin = location.pathname.startsWith('/admin');
   const isStudio =
     location.pathname.startsWith('/capture') ||
     location.pathname.startsWith('/fitting') ||
     location.pathname.startsWith('/result');
+
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  React.useEffect(() => {
+    if (!quota?.cooldownUntil) return undefined;
+    const delay = Math.max(0, new Date(quota.cooldownUntil).getTime() - Date.now()) + 100;
+    const timer = window.setTimeout(() => {
+      refreshQuota().catch((error) => console.error('Unable to refresh generation quota:', error));
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [quota?.cooldownUntil, refreshQuota]);
+
+  const cooldownSeconds = quota?.cooldownUntil
+    ? Math.max(0, Math.ceil((new Date(quota.cooldownUntil).getTime() - now) / 1000))
+    : 0;
+  const quotaLabel = cooldownSeconds > 0
+    ? `Reset in ${Math.floor(cooldownSeconds / 60)}:${String(cooldownSeconds % 60).padStart(2, '0')}`
+    : `${quota?.remaining ?? 3} try-ons left`;
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#E8E2D5] bg-[#FAF8F5]/95 backdrop-blur-md transition-all">
@@ -45,33 +70,47 @@ export default function Navbar() {
             <Shirt className="w-3.5 h-3.5" aria-hidden="true" /> Garment Catalog
           </Link>
 
-          <Link
-            to="/capture"
-            aria-current={isStudio ? 'page' : undefined}
-            className={`flex items-center gap-2 px-5 py-2 rounded-full text-xs font-bold transition-all duration-200 ${
-              isStudio
-                ? 'bg-[#1A1817] text-white shadow-md'
-                : 'text-[#57524A] hover:text-[#1A1817] hover:bg-white/60'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" aria-hidden="true" /> Try-On Studio
-          </Link>
+          {!isAdmin && (
+            <Link
+              to="/capture"
+              aria-current={isStudio ? 'page' : undefined}
+              className={`flex items-center gap-2 px-5 py-2 rounded-full text-xs font-bold transition-all duration-200 ${
+                isStudio
+                  ? 'bg-[#1A1817] text-white shadow-md'
+                  : 'text-[#57524A] hover:text-[#1A1817] hover:bg-white/60'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" aria-hidden="true" /> Try-On Studio
+            </Link>
+          )}
         </nav>
+
+        {!isAdmin && user?.role === 'USER' && (
+          <div
+            className="shrink-0 rounded-full border border-[#E8E2D5] bg-white px-3 py-2 text-[10px] font-bold text-[#6E5228] sm:px-4 sm:text-xs"
+            aria-live="polite"
+            aria-label={`Generation quota: ${quotaLabel}`}
+          >
+            {quotaLabel}
+          </div>
+        )}
 
       </div>
 
       {/* Mobile Navigation Bar */}
-      <nav
-        aria-label="Mobile navigation"
-        className="flex md:hidden items-center justify-around border-t border-[#E8E2D5] bg-[#FAF7F2] px-2 py-1.5 text-[11px] font-bold"
-      >
-        <Link to="/" aria-current={isCatalog ? 'page' : undefined} className="px-3 py-1.5 rounded-full text-[#1A1817]">
-          Catalog
-        </Link>
-        <Link to="/capture" aria-current={isStudio ? 'page' : undefined} className="px-3 py-1.5 rounded-full text-[#1A1817]">
-          Studio
-        </Link>
-      </nav>
+      {!isAdmin && (
+        <nav
+          aria-label="Mobile navigation"
+          className="flex md:hidden items-center justify-around border-t border-[#E8E2D5] bg-[#FAF7F2] px-2 py-1.5 text-[11px] font-bold"
+        >
+          <Link to="/" aria-current={isCatalog ? 'page' : undefined} className="px-3 py-1.5 rounded-full text-[#1A1817]">
+            Catalog
+          </Link>
+          <Link to="/capture" aria-current={isStudio ? 'page' : undefined} className="px-3 py-1.5 rounded-full text-[#1A1817]">
+            Studio
+          </Link>
+        </nav>
+      )}
     </header>
   );
 }

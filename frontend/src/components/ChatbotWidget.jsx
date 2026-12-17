@@ -2,10 +2,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, Sparkles, RefreshCw } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { useChat } from '../context/ChatContext';
 import ChatMessage from './ChatMessage';
 
 export default function ChatbotWidget() {
+  const location = useLocation();
   const { isOpen, isTyping, messages, toggleChat, closeChat, sendMessage, clearChatHistory } = useChat();
   const [inputText, setInputText] = useState('');
   const chatBottomRef = useRef(null);
@@ -44,6 +46,8 @@ export default function ChatbotWidget() {
     sendMessage(inputText);
     setInputText('');
   };
+
+  if (location.pathname.startsWith('/admin')) return null;
 
   return (
     <>

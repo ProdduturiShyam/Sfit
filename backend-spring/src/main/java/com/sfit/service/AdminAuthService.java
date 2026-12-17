@@ -1,45 +1,35 @@
 package com.sfit.service;
 
-import com.sfit.security.JwtTokenService;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import org.springframework.beans.factory.annotation.Value;
+import com.sfit.dto.auth.LoginRequest;
+import com.sfit.exception.InvalidLoginException;
 import org.springframework.stereotype.Service;
 
 @Service
 public class AdminAuthService {
-    private final String username;
-    private final String password;
-    private final JwtTokenService jwtTokenService;
 
-    public AdminAuthService(
-            @Value("${sfit.admin.username:Shyam}") String username,
-            @Value("${sfit.admin.password:}") String password,
-            JwtTokenService jwtTokenService) {
-        this.username = username;
-        this.password = password;
-        this.jwtTokenService = jwtTokenService;
+    private final FixedUserAuthService userAuthService;
+
+    public AdminAuthService(FixedUserAuthService userAuthService) {
+        this.userAuthService = userAuthService;
     }
 
     public String authenticate(String providedUsername, String providedPassword) {
-        if (!isConfigured()) throw new IllegalStateException("Admin password is not configured on the server.");
-        boolean usernameMatches = constantTimeMatches(username, providedUsername);
-        boolean passwordMatches = constantTimeMatches(password, providedPassword);
-        if (!usernameMatches || !passwordMatches) {
+        try {
+            LoginRequest request = new LoginRequest();
+            request.setUsername(providedUsername);
+            request.setPassword(providedPassword);
+            var response = userAuthService.login(request);
+            if (!"ADMIN".equalsIgnoreCase(response.getUser().getRole())) {
+                throw new AdminAuthenticationException();
+            }
+            return response.getToken();
+        } catch (InvalidLoginException e) {
             throw new AdminAuthenticationException();
         }
-        return jwtTokenService.generateToken("sfit-admin", null, "ADMIN");
     }
 
     public boolean isConfigured() {
-        return password != null && !password.isBlank();
-    }
-
-    private boolean constantTimeMatches(String expected, String actual) {
-        if (expected == null || actual == null) return false;
-        return MessageDigest.isEqual(
-                expected.getBytes(StandardCharsets.UTF_8),
-                actual.getBytes(StandardCharsets.UTF_8));
+        return userAuthService.isAdminAccountConfigured();
     }
 
     public static class AdminAuthenticationException extends RuntimeException {

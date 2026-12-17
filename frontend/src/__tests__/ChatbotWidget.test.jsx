@@ -14,6 +14,20 @@ vi.mock('../api/chatbot', () => ({
 }));
 
 describe('ChatbotWidget', () => {
+  it('does not render on admin routes', () => {
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <TryOnProvider>
+          <ChatProvider>
+            <ChatbotWidget />
+          </ChatProvider>
+        </TryOnProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByRole('button', { name: /SFit Fashion Assistant/i })).not.toBeInTheDocument();
+  });
+
   it('opens accessible dialog, renders bold text without XSS injection, and closes on Escape', async () => {
     const user = userEvent.setup();
     chatbotApi.sendChatMessage.mockResolvedValue({

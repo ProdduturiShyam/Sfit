@@ -20,8 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-        "sfit.admin.username=Shyam",
-        "sfit.admin.password=admin-test-password",
+        "sfit.users.admin.password=admin-test-password",
         "sfit.security.jwt-secret=test-jwt-signing-secret-for-admin",
         "sfit.security.credential-encryption-secret=test-encryption-secret-longer-than-32-characters"
 })

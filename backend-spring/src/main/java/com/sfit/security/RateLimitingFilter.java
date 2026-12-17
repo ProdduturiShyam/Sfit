@@ -62,7 +62,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             return;
         }
 
-        boolean isAuthRoute = path.startsWith("/api/auth/send-otp") || path.startsWith("/api/auth/verify-otp");
+        boolean isAuthRoute = path.startsWith("/api/auth/login") || path.startsWith("/api/admin/session");
         int limit = isAuthRoute ? authRpm : generalRpm;
         String clientIp = request.getRemoteAddr() != null ? request.getRemoteAddr() : "unknown";
         String bucketKey = (isAuthRoute ? "auth:" : "api:") + clientIp;

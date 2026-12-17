@@ -1,5 +1,7 @@
 package com.sfit.security;
 
+import com.sfit.model.AppAccount;
+import com.sfit.repository.AppAccountRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,9 +23,11 @@ import java.util.Optional;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenService jwtTokenService;
+    private final AppAccountRepository accountRepository;
 
-    public JwtAuthenticationFilter(JwtTokenService jwtTokenService) {
+    public JwtAuthenticationFilter(JwtTokenService jwtTokenService, AppAccountRepository accountRepository) {
         this.jwtTokenService = jwtTokenService;
+        this.accountRepository = accountRepository;
     }
 
     @Override
@@ -39,6 +43,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (userOpt.isPresent()) {
                 AuthenticatedUser user = userOpt.get();
                 String normalizedRole = user.role().toUpperCase(Locale.ROOT);
+                if (isManagedAccountId(user.userId()) && !isCurrentAccount(user, normalizedRole)) {
+                    SecurityContextHolder.clearContext();
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 SimpleGrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + normalizedRole);
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(user, null, List.of(authority));
@@ -50,5 +59,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isManagedAccountId(String userId) {
+        return userId != null && (userId.startsWith("sfit_user") || "sfit_admin_user".equals(userId));
+    }
+
+    private boolean isCurrentAccount(AuthenticatedUser user, String role) {
+        return accountRepository.findById(user.userId())
+                .filter(AppAccount::isEnabled)
+                .filter(account -> !account.isDeleted())
+                .filter(account -> account.getTokenVersion() == user.tokenVersion())
+                .filter(account -> account.getRole().equalsIgnoreCase(role))
+                .isPresent();
     }
 }

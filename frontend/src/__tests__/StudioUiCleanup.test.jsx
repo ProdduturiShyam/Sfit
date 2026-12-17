@@ -8,6 +8,7 @@ import ProgressStepper from '../components/ProgressStepper';
 import UrlGarmentExtractor from '../components/UrlGarmentExtractor';
 import FitResult from '../pages/FitResult';
 import { TryOnProvider } from '../context/TryOnContext';
+import { AuthProvider } from '../context/AuthContext';
 import { expectNoA11yViolations } from '../test/setup';
 
 function CurrentPath() {
@@ -19,7 +20,7 @@ describe('4-Step Studio UI Cleanup', () => {
   it('Navbar hides the admin link, AI FASHION badge, Sign In, Orders, and Bag', async () => {
     const { container } = render(
       <MemoryRouter>
-        <Navbar />
+        <AuthProvider><Navbar /></AuthProvider>
       </MemoryRouter>
     );
 
@@ -35,6 +36,17 @@ describe('4-Step Studio UI Cleanup', () => {
     expect(screen.queryByText(/Orders/i)).not.toBeInTheDocument();
 
     await expectNoA11yViolations(container);
+  });
+
+  it('Navbar hides Try-On Studio on admin routes', () => {
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <AuthProvider><Navbar /></AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByRole('link', { name: /Try-On Studio|Studio/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Garment Catalog/i })).toBeInTheDocument();
   });
 
   it('ProgressStepper renders 4 try-on steps without Checkout', async () => {

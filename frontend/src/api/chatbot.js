@@ -1,5 +1,5 @@
 // FILE: frontend/src/api/chatbot.js
-import { API_BASE_URL } from './index';
+import { API_BASE_URL, getUserAuthHeaders } from './index';
 
 /**
  * Send a message to SFit AI Assistant Chatbot API using native fetch
@@ -9,7 +9,8 @@ export const sendChatMessage = async ({ message, cart = [], userMeasurements = {
     const response = await fetch(`${API_BASE_URL}/chatbot`, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        ...getUserAuthHeaders()
       },
       body: JSON.stringify({
         message,

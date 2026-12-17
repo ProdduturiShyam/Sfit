@@ -55,6 +55,10 @@ public class JwtTokenService {
     }
 
     public String generateToken(String userId, String phoneNumber, String role) {
+        return generateToken(userId, phoneNumber, role, 0);
+    }
+
+    public String generateToken(String userId, String phoneNumber, String role, int tokenVersion) {
         long nowSec = Instant.now().getEpochSecond();
         long expSec = nowSec + Math.max(1L, expirationMs / 1000L);
 
@@ -63,6 +67,7 @@ public class JwtTokenService {
         payload.put("sub", userId);
         payload.put("phone", phoneNumber);
         payload.put("role", role != null && !role.isBlank() ? role : "USER");
+        payload.put("tokenVersion", tokenVersion);
         payload.put("iat", nowSec);
         payload.put("exp", expSec);
 
@@ -107,12 +112,14 @@ public class JwtTokenService {
             String userId = claims.get("sub") != null ? claims.get("sub").toString() : null;
             String phone = claims.get("phone") != null ? claims.get("phone").toString() : null;
             String role = claims.get("role") != null ? claims.get("role").toString() : "USER";
+            Object tokenVersionObj = claims.get("tokenVersion");
+            int tokenVersion = tokenVersionObj instanceof Number ? ((Number) tokenVersionObj).intValue() : 0;
 
             if (userId == null || userId.isBlank()) {
                 return Optional.empty();
             }
 
-            return Optional.of(new AuthenticatedUser(userId, phone, role));
+            return Optional.of(new AuthenticatedUser(userId, phone, role, tokenVersion));
         } catch (Exception e) {
             return Optional.empty();
         }

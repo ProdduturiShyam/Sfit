@@ -28,13 +28,13 @@ Copy `.env.example` to `backend-spring/.env` for local development or configure 
 Local development defaults to in-memory H2, so saved API keys are lost when the backend stops. Use PostgreSQL/Neon when you need credentials and other application data to persist across restarts.
 
 - `HF_TOKEN` or `REPLICATE_API_TOKEN`: enable IDM-VTON provider integration. Provider `auto` prefers Hugging Face when both tokens are configured; set `TRYON_PROVIDER=replicate` to force Replicate. Replicate uses the pinned `cuuupid/idm-vton` model version by default; set `REPLICATE_MODEL_VERSION` to override it when updating versions.
-- `SFIT_ADMIN_USERNAME` and `SFIT_ADMIN_PASSWORD`: configure administrator sign-in. The local development username is `Shyam`; set the password in the ignored backend `.env`.
+- `SFIT_DASHBOARD_ADMIN_PASSWORD`: set Shyam's administrator password. In production, the `neon` profile requires it and provisions the BCrypt-hashed admin account at startup.
 - `SFIT_API_KEY_ENCRYPTION_SECRET`: random secret of at least 32 characters used to encrypt API keys managed in the admin panel. Keep a backup; losing it prevents decrypting saved keys.
 - `JWT_SECRET`: stable random signing secret for authentication tokens.
 - `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`: use Neon/PostgreSQL in production.
 - `CORS_ALLOWED_ORIGINS`: allowed frontend origins.
 
-Open `/admin/login` to sign in, then manage Hugging Face and Replicate tokens at `/admin`. Keys are encrypted in the backend database and never returned in full. An admin-saved key overrides the corresponding backend environment variable until cleared.
+Open `/login` to sign in as Shyam or submit an access request with a username, email, and chosen password. Shyam reviews requests at `/admin/dashboard`; approved users can sign in with either username or email. Each approved account starts with three generations and a five-minute cooldown. Shyam can manage users, reset passwords and quotas, change limits and cooldowns, and inspect retained usage history.
 
 ## Deploy: Vercel frontend, Render backend, Neon database
 
@@ -56,7 +56,7 @@ The frontend is a Vite SPA with Vercel rewrites configured in `frontend/vercel.j
 3. Keep the existing `SFIT_API_KEY_ENCRYPTION_SECRET` unchanged. The admin-managed provider keys in the database are encrypted with it and cannot be decrypted if it changes. Keep `JWT_SECRET` stable as well.
 4. Save the environment changes and redeploy/restart the Render backend. Check `https://<your-backend>.onrender.com/api/health`, then test the Vercel site and admin key status.
 
-The Blueprint uses `sync: false` for `DATABASE_URL` and `CORS_ALLOWED_ORIGINS`; configure both in the Render dashboard. If you connect/sync this Blueprint to an existing Render deployment, removing the old Render frontend and database from the YAML does not migrate or back up their data. Keep the old Render frontend and database until cutover is verified.
+The Blueprint uses `sync: false` for `DATABASE_URL` and `CORS_ALLOWED_ORIGINS`; configure both in the Render dashboard. Also set `SFIT_DASHBOARD_ADMIN_PASSWORD` there; Shyam is provisioned automatically at startup, with no SQL setup. If you connect/sync this Blueprint to an existing Render deployment, removing the old Render frontend and database from the YAML does not migrate or back up their data. Keep the old Render frontend and database until cutover is verified.
 
 ### Preserve existing production data
 
@@ -73,6 +73,11 @@ Render's free backend can spin down while idle, and its filesystem is temporary;
 - `POST /api/measurements`
 - `POST /api/extract-url`
 - `POST /api/try-on`
+- `POST /api/auth/login`
+- `POST /api/auth/access-requests`
+- `GET /api/admin/access-requests` (administrator only)
+- `POST /api/admin/access-requests/{id}/approve` and `/reject` (administrator only)
+- `/api/admin/users` (administrator-only user management)
 - `POST /api/admin/session`
 - `GET /api/admin/api-keys` (administrator only)
 - `PUT /api/admin/api-keys` (administrator only)

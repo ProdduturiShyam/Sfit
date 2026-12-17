@@ -5,12 +5,19 @@ export const API_BASE_URL = RAW_BASE_URL
   ? (RAW_BASE_URL.endsWith('/api') ? RAW_BASE_URL : `${RAW_BASE_URL}/api`)
   : '/api';
 
+export function getUserAuthHeaders() {
+  const token = sessionStorage.getItem('sfit-user-token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 /**
  * Fetch clothing catalog from backend
  */
 export async function getProducts(params = {}) {
   const query = new URLSearchParams(params).toString();
-  const response = await fetch(`${API_BASE_URL}/products${query ? `?${query}` : ''}`);
+  const response = await fetch(`${API_BASE_URL}/products${query ? `?${query}` : ''}`, {
+    headers: getUserAuthHeaders()
+  });
   if (!response.ok) {
     throw new Error(`Failed to fetch products: ${response.status} ${response.statusText}`);
   }
@@ -21,7 +28,9 @@ export async function getProducts(params = {}) {
  * Fetch a single product by ID
  */
 export async function getProductById(id) {
-  const response = await fetch(`${API_BASE_URL}/products/${encodeURIComponent(id)}`);
+  const response = await fetch(`${API_BASE_URL}/products/${encodeURIComponent(id)}`, {
+    headers: getUserAuthHeaders()
+  });
   if (!response.ok) {
     throw new Error(`Failed to fetch product ${id}: ${response.status} ${response.statusText}`);
   }
@@ -52,6 +61,7 @@ export async function processTryOn(payload) {
     response = await fetch(`${API_BASE_URL}/try-on`, {
       method: 'POST',
       body: formData,
+      headers: getUserAuthHeaders(),
       signal: controller.signal
     });
   } catch (error) {
@@ -77,6 +87,7 @@ export async function processTryOn(payload) {
     error.stage = data.stage || 'try-on';
     error.details = data.details;
     error.status = response.status;
+    error.retryAfterSeconds = Number(response.headers.get('Retry-After')) || 0;
     throw error;
   }
 
@@ -89,7 +100,7 @@ export async function processTryOn(payload) {
 export async function extractProductFromUrl(url) {
   const response = await fetch(`${API_BASE_URL}/extract-url`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getUserAuthHeaders() },
     body: JSON.stringify({ url })
   });
 

@@ -8,14 +8,16 @@ public class AuthResponse {
     private String message;
     private String token;
     private UserDto user;
+    private GenerationQuotaResponse quota;
 
     public AuthResponse() {}
 
-    public AuthResponse(boolean success, String message, String token, UserDto user) {
+    public AuthResponse(boolean success, String message, String token, UserDto user, GenerationQuotaResponse quota) {
         this.success = success;
         this.message = message;
         this.token = token;
         this.user = user;
+        this.quota = quota;
     }
 
     public static Builder builder() {
@@ -27,12 +29,14 @@ public class AuthResponse {
         private String message;
         private String token;
         private UserDto user;
+        private GenerationQuotaResponse quota;
 
         public Builder success(boolean success) { this.success = success; return this; }
         public Builder message(String message) { this.message = message; return this; }
         public Builder token(String token) { this.token = token; return this; }
         public Builder user(UserDto user) { this.user = user; return this; }
-        public AuthResponse build() { return new AuthResponse(success, message, token, user); }
+        public Builder quota(GenerationQuotaResponse quota) { this.quota = quota; return this; }
+        public AuthResponse build() { return new AuthResponse(success, message, token, user, quota); }
     }
 
     public boolean isSuccess() { return success; }
@@ -43,4 +47,6 @@ public class AuthResponse {
     public void setToken(String token) { this.token = token; }
     public UserDto getUser() { return user; }
     public void setUser(UserDto user) { this.user = user; }
+    public GenerationQuotaResponse getQuota() { return quota; }
+    public void setQuota(GenerationQuotaResponse quota) { this.quota = quota; }
 }
