@@ -1,11 +1,13 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Sparkles, Shirt, Layers } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Sparkles, Shirt, Layers, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { getAdminAuthToken, setAdminAuthToken } from '../api';
 
 export default function Navbar() {
   const location = useLocation();
-  const { user, quota, refreshQuota } = useAuth();
+  const navigate = useNavigate();
+  const { user, quota, refreshQuota, logout } = useAuth();
   const [now, setNow] = React.useState(Date.now());
   const isCatalog = location.pathname === '/';
   const isAdmin = location.pathname.startsWith('/admin');
@@ -34,6 +36,13 @@ export default function Navbar() {
   const quotaLabel = cooldownSeconds > 0
     ? `Reset in ${Math.floor(cooldownSeconds / 60)}:${String(cooldownSeconds % 60).padStart(2, '0')}`
     : `${quota?.remaining ?? 3} try-ons left`;
+  const hasSession = Boolean(user) || Boolean(getAdminAuthToken());
+
+  const handleLogout = () => {
+    setAdminAuthToken(null);
+    logout();
+    navigate(isAdmin ? '/admin/login' : '/login', { replace: true });
+  };
 
   return (
     <header className="sticky top-0 z-50 border-b border-[#E8E2D5] bg-[#FAF8F5]/95 backdrop-blur-md transition-all">
@@ -93,6 +102,17 @@ export default function Navbar() {
           >
             {quotaLabel}
           </div>
+        )}
+
+        {hasSession && (
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="shrink-0 inline-flex items-center gap-2 rounded-full border border-[#D8D1C5] bg-white px-3 py-2 text-xs font-bold text-[#1A1817] transition-colors hover:bg-[#FFF5F2] hover:text-[#7A2E1A] sm:px-4"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Log out</span>
+          </button>
         )}
 
       </div>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Check, Clock3, KeyRound, Loader2, Plus, RefreshCw, ShieldCheck, Sparkles, Trash2, X } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { API_BASE_URL } from '../api';
+import { Link, useNavigate } from 'react-router-dom';
+import { API_BASE_URL, setAdminAuthToken } from '../api';
 import { useAuth } from '../context/AuthContext';
 
 async function adminRequest(token, path, options = {}) {
@@ -38,7 +38,8 @@ function inputClassName() {
 }
 
 export default function AdminDashboard() {
-  const { token } = useAuth();
+  const navigate = useNavigate();
+  const { token, logout } = useAuth();
   const [users, setUsers] = useState([]);
   const [accessRequests, setAccessRequests] = useState([]);
   const [now, setNow] = useState(Date.now());
@@ -190,6 +191,12 @@ export default function AdminDashboard() {
     }), `Deleted ${user.username}'s account.`);
   };
 
+  const handleLogout = () => {
+    setAdminAuthToken(null);
+    if (logout) logout();
+    navigate('/admin/login', { replace: true });
+  };
+
   const toggleHistory = async (user) => {
     if (historyOpen[user.id]) {
       setHistoryOpen((current) => ({ ...current, [user.id]: false }));
@@ -228,6 +235,9 @@ export default function AdminDashboard() {
             </Link>
             <button type="button" onClick={refreshDashboard} className="inline-flex items-center gap-2 rounded-full border border-[#D8D1C5] bg-white px-4 py-2.5 text-sm font-bold text-[#1A1817] hover:bg-[#FAF7F2]">
               <RefreshCw className="h-4 w-4" aria-hidden="true" /> Refresh
+            </button>
+            <button type="button" onClick={handleLogout} className="inline-flex items-center gap-2 rounded-full border border-[#D8D1C5] bg-white px-4 py-2.5 text-sm font-bold text-[#7A2E1A] hover:bg-[#FFF5F2]">
+              <X className="h-4 w-4" aria-hidden="true" /> Log out
             </button>
             <button type="button" onClick={() => setShowCreateForm((shown) => !shown)} className="inline-flex items-center gap-2 rounded-full bg-[#1A1817] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#2D2A26]">
               <Plus className="h-4 w-4 text-[#C59B27]" aria-hidden="true" /> Add user

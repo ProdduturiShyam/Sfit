@@ -9,6 +9,7 @@ import UrlGarmentExtractor from '../components/UrlGarmentExtractor';
 import FitResult from '../pages/FitResult';
 import { TryOnProvider } from '../context/TryOnContext';
 import { AuthProvider } from '../context/AuthContext';
+import { setAdminAuthToken } from '../api';
 import { expectNoA11yViolations } from '../test/setup';
 
 function CurrentPath() {
@@ -47,6 +48,25 @@ describe('4-Step Studio UI Cleanup', () => {
 
     expect(screen.queryByRole('link', { name: /Try-On Studio|Studio/i })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Garment Catalog/i })).toBeInTheDocument();
+  });
+
+  it('Navbar offers logout for an admin session and clears the token', async () => {
+    const user = userEvent.setup();
+    setAdminAuthToken('test-admin-token');
+
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <AuthProvider>
+          <Navbar />
+          <CurrentPath />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole('button', { name: /Log out/i }));
+
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/admin/login');
+    expect(window.sessionStorage.getItem('sfit-admin-token')).toBeNull();
   });
 
   it('ProgressStepper renders 4 try-on steps without Checkout', async () => {

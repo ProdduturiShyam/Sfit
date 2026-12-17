@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { API_BASE_URL, getUserAuthToken, getUserAuthTokenExpiresAt, setUserAuthToken } from '../api';
+import { API_BASE_URL, getUserAuthToken, getUserAuthTokenExpiresAt, setAdminAuthToken, setUserAuthToken } from '../api';
 
 const AuthContext = createContext(null);
 
@@ -19,6 +19,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     setUserAuthToken(null);
+    setAdminAuthToken(null);
     setToken(null);
     setUser(null);
     setQuota(null);
