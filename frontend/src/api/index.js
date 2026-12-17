@@ -12,6 +12,10 @@ export function setUserAuthToken(token) {
   userAuthToken = token;
 }
 
+export function getUserAuthToken() {
+  return userAuthToken;
+}
+
 export function getUserAuthHeaders() {
   return userAuthToken ? { Authorization: `Bearer ${userAuthToken}` } : {};
 }

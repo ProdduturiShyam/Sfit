@@ -56,7 +56,18 @@ describe('Login', () => {
     expect(container.querySelector('datalist')).toBeNull();
     expect(screen.getByRole('button', { name: 'Request Access' })).toBeInTheDocument();
 
-    fireEvent.change(username, { target: { value: 'Shyam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Request Access' }));
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Request an account' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Username or email')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Request Access' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Username or email'), { target: { value: 'Shyam' } });
     expect(screen.queryByRole('button', { name: 'Request Access' })).not.toBeInTheDocument();
 
     const password = screen.getByLabelText('Password');
@@ -82,6 +93,8 @@ describe('Login', () => {
 
     fireEvent.change(screen.getByLabelText('Username or email'), { target: { value: 'new-user' } });
     fireEvent.click(screen.getByRole('button', { name: 'Request Access' }));
+    expect(screen.getByRole('heading', { name: 'Welcome' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Username or email')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new-user@example.com' } });
     fireEvent.change(screen.getByLabelText('Choose a password'), { target: { value: 'new-user-password' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Submit access request' }).closest('form'));

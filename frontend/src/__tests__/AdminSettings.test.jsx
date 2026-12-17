@@ -4,9 +4,33 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import AdminSettings from '../pages/AdminSettings';
-import { setAdminAuthToken } from '../api';
+import { setAdminAuthToken, setUserAuthToken } from '../api';
 
 describe('AdminSettings', () => {
+  it('uses the signed-in Shyam token to load API key settings', async () => {
+    setUserAuthToken('shyam-admin-token');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        huggingFaceConfigured: false,
+        encryptionConfigured: true,
+        tokenCount: 0,
+        huggingFaceTokens: [],
+        secondsUntilSwitch: 0
+      })
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <AdminSettings />
+      </MemoryRouter>
+    );
+
+    await screen.findByRole('heading', { name: 'SFIT ADMIN' });
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer shyam-admin-token');
+  });
+
   it('shows only Hugging Face and confirms before removing a saved token', async () => {
     const user = userEvent.setup();
     setAdminAuthToken('test-admin-token');

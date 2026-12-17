@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Check, KeyRound, LockKeyhole, Pencil, Save, ShieldCheck, Trash2, X } from 'lucide-react';
-import { API_BASE_URL, getAdminAuthToken, setAdminAuthToken } from '../api';
+import { API_BASE_URL, getAdminAuthToken, getUserAuthToken, setAdminAuthToken } from '../api';
 
 function formatCountdown(totalSeconds) {
   const seconds = Math.max(0, Number(totalSeconds) || 0);
@@ -25,7 +25,8 @@ export default function AdminSettings() {
   const [countdown, setCountdown] = useState(0);
 
   async function adminFetch(path, options = {}) {
-    const token = getAdminAuthToken();
+    const userToken = getUserAuthToken();
+    const token = userToken || getAdminAuthToken();
     if (!token) {
       navigate('/admin/login', { replace: true });
       throw new Error('Please sign in as an administrator.');
@@ -48,6 +49,10 @@ export default function AdminSettings() {
       throw new Error('Admin API returned an unreadable response.');
     }
     if (response.status === 401 || response.status === 403) {
+      if (userToken) {
+        navigate('/admin/dashboard', { replace: true });
+        throw new Error('Your administrator session could not access API key settings.');
+      }
       setAdminAuthToken(null);
       navigate('/admin/login', { replace: true });
       throw new Error('Admin session expired. Please sign in again.');

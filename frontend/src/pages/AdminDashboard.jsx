@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Check, Clock3, Loader2, Plus, RefreshCw, ShieldCheck, Trash2, X } from 'lucide-react';
+import { AlertCircle, Check, Clock3, KeyRound, Loader2, Plus, RefreshCw, ShieldCheck, Trash2, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../api';
 import { useAuth } from '../context/AuthContext';
 
@@ -218,7 +219,10 @@ export default function AdminDashboard() {
             <h1 className="font-serif text-3xl font-bold text-[#1A1817] sm:text-4xl">SFit Admin Dashboard</h1>
             <p className="mt-2 text-sm text-[#6E675F]">Review access requests and manage user accounts, quotas, and usage history.</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Link to="/admin" className="inline-flex items-center gap-2 rounded-full border border-[#D8D1C5] bg-white px-4 py-2.5 text-sm font-bold text-[#1A1817] hover:bg-[#FAF7F2]">
+              <KeyRound className="h-4 w-4" aria-hidden="true" /> Manage API keys
+            </Link>
             <button type="button" onClick={refreshDashboard} className="inline-flex items-center gap-2 rounded-full border border-[#D8D1C5] bg-white px-4 py-2.5 text-sm font-bold text-[#1A1817] hover:bg-[#FAF7F2]">
               <RefreshCw className="h-4 w-4" aria-hidden="true" /> Refresh
             </button>

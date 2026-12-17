@@ -28,6 +28,7 @@ function AppShell() {
   const { user, isLoading } = useAuth();
   const isAdminPage = location.pathname.startsWith('/admin');
   const isDashboardPage = location.pathname === '/admin/dashboard';
+  const isAdminSettingsPage = location.pathname === '/admin';
   const isLoginPage = location.pathname === '/login';
   const showAppChrome = !isLoginPage && !isDashboardPage;
 
@@ -36,9 +37,10 @@ function AppShell() {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
   if (isDashboardPage && user?.role !== 'ADMIN') return <Navigate to="/" replace />;
+  if (isAdminSettingsPage && user && user.role !== 'ADMIN') return <Navigate to="/" replace />;
   if (isLoginPage && user) return <Navigate to={user.role === 'ADMIN' ? '/admin/dashboard' : '/'} replace />;
   if (!isAdminPage && user?.role === 'ADMIN') return <Navigate to="/admin/dashboard" replace />;
-  if (isAdminPage && !isDashboardPage && !isLoading && user?.role === 'ADMIN') {
+  if (isAdminPage && !isDashboardPage && !isAdminSettingsPage && !isLoading && user?.role === 'ADMIN') {
     return <Navigate to="/admin/dashboard" replace />;
   }
 

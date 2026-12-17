@@ -56,12 +56,16 @@ export default function Login() {
             <Sparkles className="h-6 w-6 text-[#C59B27]" aria-hidden="true" />
           </div>
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#D8C6A7]">SFit Virtual Try-On</p>
-          <h1 className="mt-2 font-serif text-3xl font-bold">Welcome back</h1>
-          <p className="mt-2 text-sm text-white/70">Sign in to continue to your fitting room.</p>
+          <h1 className="mt-2 font-serif text-3xl font-bold">{showRequestForm ? 'Welcome' : 'Welcome back'}</h1>
+          <p className="mt-2 text-sm text-white/70">
+            {showRequestForm ? 'Request access to create your account.' : 'Sign in to continue to your fitting room.'}
+          </p>
         </div>
 
         <div className="space-y-5 p-8">
-          <form onSubmit={handleSubmit} className="space-y-5">
+          {!showRequestForm ? (
+            <>
+              <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label htmlFor="username" className="mb-2 block text-sm font-bold text-[#1A1817]">Username or email</label>
             <input
@@ -114,29 +118,35 @@ export default function Login() {
             <LockKeyhole className="h-4 w-4 text-[#C59B27]" aria-hidden="true" />
             {isSubmitting ? 'Signing in…' : 'Sign in'}
           </button>
-          </form>
+              </form>
 
-          {!isShyam && (
-            <button
-              type="button"
-              onClick={() => {
-                setRequestForm((current) => ({ ...current, username: username.trim() }));
-                setShowRequestForm((shown) => !shown);
-                setError('');
-                setRequestNotice('');
-              }}
-              className="w-full rounded-full border border-[#D8D1C5] bg-white px-5 py-3 text-sm font-bold text-[#1A1817] hover:bg-[#FAF7F2]"
-            >
-              {showRequestForm ? 'Close access request' : 'Request Access'}
-            </button>
-          )}
+              {!isShyam && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRequestForm((current) => ({ ...current, username: username.trim() }));
+                    setShowRequestForm(true);
+                    setError('');
+                    setRequestNotice('');
+                  }}
+                  className="w-full rounded-full border border-[#D8D1C5] bg-white px-5 py-3 text-sm font-bold text-[#1A1817] hover:bg-[#FAF7F2]"
+                >
+                  Request Access
+                </button>
+              )}
 
-          {showRequestForm && !isShyam && (
+              <p className="text-center text-xs leading-relaxed text-[#6E675F]">
+                Approved accounts include 3 try-on generations followed by a 5-minute cooldown.
+              </p>
+            </>
+          ) : (
+            <>
             <section className="space-y-4 rounded-2xl border border-[#E8E2D5] bg-[#FAF8F5] p-5" aria-labelledby="access-request-heading">
               <div>
                 <h2 id="access-request-heading" className="font-serif text-xl font-bold text-[#1A1817]">Request an account</h2>
                 <p className="mt-1 text-xs text-[#6E675F]">Shyam must approve your request before you can sign in.</p>
               </div>
+              {error && <p role="alert" className="rounded-xl border border-[#E9B8AA] bg-[#FFF5F2] px-4 py-3 text-sm text-[#7A2E1A]">{error}</p>}
               <form onSubmit={handleAccessRequest} className="space-y-4">
                 <label htmlFor="request-username" className="block text-xs font-bold text-[#57524A]">Username
                   <input
@@ -184,14 +194,22 @@ export default function Login() {
                   {isRequesting ? 'Sending request…' : 'Submit access request'}
                 </button>
               </form>
+              {requestNotice && <p role="status" className="rounded-xl border border-[#C7D9C2] bg-[#F1F7EF] px-4 py-3 text-sm text-[#31532E]">{requestNotice}</p>}
             </section>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRequestForm(false);
+                  setRequestForm((current) => ({ ...current, password: '' }));
+                  setError('');
+                  setRequestNotice('');
+                }}
+                className="w-full text-sm font-semibold text-[#6E5228] underline"
+              >
+                Back to sign in
+              </button>
+            </>
           )}
-
-          {requestNotice && <p role="status" className="rounded-xl border border-[#C7D9C2] bg-[#F1F7EF] px-4 py-3 text-sm text-[#31532E]">{requestNotice}</p>}
-
-          <p className="text-center text-xs leading-relaxed text-[#6E675F]">
-            Approved accounts include 3 try-on generations followed by a 5-minute cooldown.
-          </p>
         </div>
       </div>
     </div>
