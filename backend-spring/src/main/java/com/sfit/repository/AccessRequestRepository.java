@@ -19,6 +19,11 @@ public interface AccessRequestRepository extends JpaRepository<AccessRequest, St
 
     boolean existsByEmailIgnoreCaseAndStatus(String email, String status);
 
+    void deleteByAccountIdOrUsernameIgnoreCaseOrEmailIgnoreCase(
+            String accountId,
+            String username,
+            String email);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select request from AccessRequest request where request.id = :id")
     Optional<AccessRequest> findByIdForUpdate(@Param("id") String id);

@@ -6,15 +6,12 @@ import com.sfit.exception.TryOnProviderException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -27,19 +24,20 @@ public class TryOnService {
     private static final Logger log = LoggerFactory.getLogger(TryOnService.class);
     private final HuggingFaceClientService huggingFaceClientService;
     private final TryOnTokenResolver tokenResolver;
-
-    @Value("${app.upload.dir:uploads}")
-    private String uploadDir;
+    private final UserUploadStorage userUploadStorage;
 
     @Autowired
     public TryOnService(
             HuggingFaceClientService huggingFaceClientService,
-            TryOnTokenResolver tokenResolver) {
+            TryOnTokenResolver tokenResolver,
+            UserUploadStorage userUploadStorage) {
         this.huggingFaceClientService = huggingFaceClientService;
         this.tokenResolver = tokenResolver;
+        this.userUploadStorage = userUploadStorage;
     }
 
     public TryOnResponse processTryOn(
+            String userId,
             MultipartFile front,
             MultipartFile back,
             MultipartFile left,
@@ -66,17 +64,13 @@ public class TryOnService {
         String leftImgFileUrl = null;
         String rightImgFileUrl = null;
 
-        // Ensure upload directory exists
-        Path uploadPath = Paths.get(uploadDir).toAbsolutePath().normalize();
-        File uploadFolder = uploadPath.toFile();
-        if (!uploadFolder.exists()) {
-            uploadFolder.mkdirs();
-        }
+        String uploadDirectoryName = userUploadStorage.getUserDirectoryName(userId);
+        Path userUploadPath = userUploadStorage.prepareUserDirectory(userId);
 
         // Process Front Image
         if (front != null && !front.isEmpty()) {
-            String savedFilename = saveFile(front, "front", uploadPath);
-            frontImgFileUrl = baseUrl + "/uploads/" + savedFilename;
+            String savedFilename = saveFile(front, "front", userUploadPath);
+            frontImgFileUrl = baseUrl + "/uploads/" + uploadDirectoryName + "/" + savedFilename;
             try {
                 byte[] bytes = front.getBytes();
                 String mime = front.getContentType() != null ? front.getContentType() : "image/jpeg";
@@ -96,16 +90,16 @@ public class TryOnService {
 
         // Process remaining angles (optional uploads)
         if (back != null && !back.isEmpty()) {
-            String savedFilename = saveFile(back, "back", uploadPath);
-            backImgFileUrl = baseUrl + "/uploads/" + savedFilename;
+            String savedFilename = saveFile(back, "back", userUploadPath);
+            backImgFileUrl = baseUrl + "/uploads/" + uploadDirectoryName + "/" + savedFilename;
         }
         if (left != null && !left.isEmpty()) {
-            String savedFilename = saveFile(left, "left", uploadPath);
-            leftImgFileUrl = baseUrl + "/uploads/" + savedFilename;
+            String savedFilename = saveFile(left, "left", userUploadPath);
+            leftImgFileUrl = baseUrl + "/uploads/" + uploadDirectoryName + "/" + savedFilename;
         }
         if (right != null && !right.isEmpty()) {
-            String savedFilename = saveFile(right, "right", uploadPath);
-            rightImgFileUrl = baseUrl + "/uploads/" + savedFilename;
+            String savedFilename = saveFile(right, "right", userUploadPath);
+            rightImgFileUrl = baseUrl + "/uploads/" + uploadDirectoryName + "/" + savedFilename;
         }
 
         String provider = tokenResolver.resolveProvider();

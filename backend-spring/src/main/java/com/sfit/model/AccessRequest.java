@@ -23,6 +23,9 @@ public class AccessRequest {
     @Column(nullable = false, length = 254)
     private String email;
 
+    @Column(name = "account_id", length = 64)
+    private String accountId;
+
     @Column(nullable = false)
     private String passwordHash;
 
@@ -57,6 +60,7 @@ public class AccessRequest {
     public String getId() { return id; }
     public String getUsername() { return username; }
     public String getEmail() { return email; }
+    public String getAccountId() { return accountId; }
     public String getPasswordHash() { return passwordHash; }
     public String getStatus() { return status; }
     public Instant getSubmittedAt() { return submittedAt; }
@@ -65,4 +69,5 @@ public class AccessRequest {
     public void setStatus(String status) { this.status = status; }
     public void setDecidedAt(Instant decidedAt) { this.decidedAt = decidedAt; }
     public void setDecidedBy(String decidedBy) { this.decidedBy = decidedBy; }
+    public void setAccountId(String accountId) { this.accountId = accountId; }
 }

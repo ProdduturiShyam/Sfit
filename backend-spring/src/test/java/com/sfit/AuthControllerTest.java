@@ -6,6 +6,7 @@ import com.sfit.dto.auth.GenerationQuotaResponse;
 import com.sfit.model.AppAccount;
 import com.sfit.repository.AccessRequestRepository;
 import com.sfit.repository.AppAccountRepository;
+import com.sfit.repository.GenerationUsageEventRepository;
 import com.sfit.service.GenerationQuotaService;
 import com.sfit.security.JwtTokenService;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,9 +23,11 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -41,6 +44,9 @@ class AuthControllerTest {
 
     @Autowired
     private AppAccountRepository accountRepository;
+
+    @Autowired
+    private GenerationUsageEventRepository usageEventRepository;
 
     @Autowired
     private AccessRequestRepository accessRequestRepository;
@@ -167,6 +173,8 @@ class AuthControllerTest {
         assertTrue(passwordEncoder.matches("request-user-password", approved.getPasswordHash()));
         assertEquals(3, approved.getGenerationLimit());
         assertEquals(5, approved.getCooldownMinutes());
+        assertEquals(approved.getId(),
+                accessRequestRepository.findById(requestId).orElseThrow().getAccountId());
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -320,9 +328,11 @@ class AuthControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"managed-user\",\"password\":\"new-strong-password\"}"))
                 .andExpect(status().isUnauthorized());
+        assertFalse(accountRepository.existsById(id));
+        assertTrue(usageEventRepository.findTop100ByAccountIdOrderByOccurredAtDesc(id).isEmpty());
         mockMvc.perform(get("/api/admin/users").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == '" + id + "')].deleted", org.hamcrest.Matchers.contains(true)));
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')]", hasSize(0)));
     }
 
     @Test

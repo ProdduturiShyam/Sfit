@@ -10,8 +10,10 @@ import com.sfit.dto.admin.UpdateUserProfileRequest;
 import com.sfit.dto.auth.GenerationQuotaResponse;
 import com.sfit.exception.ResourceNotFoundException;
 import com.sfit.model.AppAccount;
+import com.sfit.repository.AccessRequestRepository;
 import com.sfit.repository.AppAccountRepository;
 import com.sfit.repository.GenerationUsageEventRepository;
+import com.sfit.repository.OrderRepository;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -25,17 +27,26 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminUserService {
 
     private final AppAccountRepository accountRepository;
+    private final AccessRequestRepository accessRequestRepository;
     private final GenerationUsageEventRepository usageEventRepository;
+    private final OrderRepository orderRepository;
+    private final UserUploadStorage userUploadStorage;
     private final PasswordEncoder passwordEncoder;
     private final GenerationQuotaService quotaService;
 
     public AdminUserService(
             AppAccountRepository accountRepository,
+            AccessRequestRepository accessRequestRepository,
             GenerationUsageEventRepository usageEventRepository,
+            OrderRepository orderRepository,
+            UserUploadStorage userUploadStorage,
             PasswordEncoder passwordEncoder,
             GenerationQuotaService quotaService) {
         this.accountRepository = accountRepository;
+        this.accessRequestRepository = accessRequestRepository;
         this.usageEventRepository = usageEventRepository;
+        this.orderRepository = orderRepository;
+        this.userUploadStorage = userUploadStorage;
         this.passwordEncoder = passwordEncoder;
         this.quotaService = quotaService;
     }
@@ -138,10 +149,15 @@ public class AdminUserService {
     @Transactional
     public void deleteUser(String id) {
         AppAccount account = findUserForUpdate(id);
-        account.setEnabled(false);
-        account.setDeleted(true);
-        account.setTokenVersion(account.getTokenVersion() + 1);
-        accountRepository.save(account);
+        accessRequestRepository.deleteByAccountIdOrUsernameIgnoreCaseOrEmailIgnoreCase(
+                id,
+                account.getUsername(),
+                account.getEmail());
+        orderRepository.deleteAll(orderRepository.findByUserIdOrderByTimestampDesc(id));
+        usageEventRepository.deleteByAccountId(id);
+        accountRepository.delete(account);
+        accountRepository.flush();
+        userUploadStorage.deleteUserFiles(id);
     }
 
     @Transactional(readOnly = true)

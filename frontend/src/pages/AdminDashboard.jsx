@@ -185,7 +185,7 @@ export default function AdminDashboard() {
   ), `${user.username} is now ${user.enabled ? 'disabled' : 'enabled'}.`);
 
   const deleteUser = (user) => {
-    if (!window.confirm(`Delete ${user.username}'s account? Their usage history will be retained.`)) return;
+    if (!window.confirm(`Permanently delete ${user.username} and all their orders, usage history, and uploaded photos? This cannot be undone.`)) return;
     return runAction(user.id, () => adminRequest(token, `/admin/users/${encodeURIComponent(user.id)}`, {
       method: 'DELETE'
     }), `Deleted ${user.username}'s account.`);

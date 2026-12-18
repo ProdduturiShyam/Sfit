@@ -88,6 +88,7 @@ public class AccessRequestService {
         account.setEmail(accessRequest.getEmail());
         accountRepository.save(account);
 
+        accessRequest.setAccountId(account.getId());
         accessRequest.setStatus("APPROVED");
         accessRequest.setDecidedAt(Instant.now());
         accessRequest.setDecidedBy(ADMIN_USERNAME);

@@ -52,6 +52,7 @@ public class TryOnController {
                 .toUriString();
 
         TryOnResponse response = tryOnService.processTryOn(
+                authUser.userId(),
                 front, back, left, right,
                 productId, preferredSize, userSize, garmentImage, garmentName, frontBase64, baseUrl
         );
