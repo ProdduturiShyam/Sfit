@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useState } from 'react';
 
 const TryOnContext = createContext(null);
 
@@ -20,7 +20,6 @@ export function TryOnProvider({ children }) {
   });
 
   const [tryOnResult, setTryOnResult] = useState(null);
-  const [resultCache, setResultCache] = useState({}); // Local cache for exact person+garment combos
   const [cart, setCart] = useState([]);
   const [activeStep, setActiveStep] = useState(1);
 
@@ -51,27 +50,17 @@ export function TryOnProvider({ children }) {
     setTryOnResult((prev) => (prev ? { ...prev, userId } : null));
   };
 
-  const clearCapturedImages = () => {
+  const clearCapturedImages = useCallback(() => {
     setCapturedImages({
       front: null,
       userId: null
     });
-  };
+  }, []);
 
-  /**
-   * Helper to retrieve or store cached try-on output
-   */
-  const getCachedTryOnResult = (personSrc, garmentSrc) => {
-    if (!personSrc || !garmentSrc) return null;
-    const key = `${personSrc.length}_${garmentSrc}`;
-    return resultCache[key] || null;
-  };
-
-  const setCachedTryOnResult = (personSrc, garmentSrc, result) => {
-    if (!personSrc || !garmentSrc || !result) return;
-    const key = `${personSrc.length}_${garmentSrc}`;
-    setResultCache((prev) => ({ ...prev, [key]: result }));
-  };
+  const clearTryOnData = useCallback(() => {
+    clearCapturedImages();
+    setTryOnResult(null);
+  }, [clearCapturedImages]);
 
   const addToCart = (product, selectedSize = 'L') => {
     setCart((prevCart) => {
@@ -114,13 +103,12 @@ export function TryOnProvider({ children }) {
         capturedImages,
         updateCapturedAngle,
         clearCapturedImages,
+        clearTryOnData,
         userMeasurements,
         updateUserMeasurements,
         tagCapturedDataWithUser,
         tryOnResult,
         setTryOnResult,
-        getCachedTryOnResult,
-        setCachedTryOnResult,
         cart,
         addToCart,
         removeFromCart,

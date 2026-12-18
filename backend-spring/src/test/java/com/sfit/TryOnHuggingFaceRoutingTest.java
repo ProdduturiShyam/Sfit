@@ -74,6 +74,7 @@ class TryOnHuggingFaceRoutingTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.angles.front.url").value("data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=="))
                 .andExpect(jsonPath("$.angles.front.title").value(containsString("Hugging Face IDM-VTON AI")))
-                .andExpect(jsonPath("$.fitSummaryNote").value(containsString("Hugging Face IDM-VTON AI")));
+                .andExpect(jsonPath("$.fitSummaryNote").value(containsString("Hugging Face IDM-VTON AI")))
+                .andExpect(header().string("Cache-Control", "no-store"));
     }
 }

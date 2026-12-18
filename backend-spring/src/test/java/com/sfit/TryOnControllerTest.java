@@ -14,10 +14,20 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.AfterAll;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
@@ -26,6 +36,32 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @AutoConfigureMockMvc
 class TryOnControllerTest {
+
+    private static final Path UPLOAD_ROOT = createUploadRoot();
+
+    @DynamicPropertySource
+    static void configureUploadRoot(DynamicPropertyRegistry registry) {
+        registry.add("app.upload.dir", () -> UPLOAD_ROOT.toString());
+    }
+
+    @AfterAll
+    static void cleanUploadRoot() throws IOException {
+        if (Files.exists(UPLOAD_ROOT)) {
+            try (Stream<Path> paths = Files.walk(UPLOAD_ROOT)) {
+                for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(path);
+                }
+            }
+        }
+    }
+
+    private static Path createUploadRoot() {
+        try {
+            return Files.createTempDirectory("sfit-tryon-uploads-");
+        } catch (IOException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
 
     @Autowired
     private MockMvc mockMvc;
@@ -70,7 +106,7 @@ class TryOnControllerTest {
     @Test
     void testTryOnMultipartSuccess() throws Exception {
         when(huggingFaceClientService.runVirtualTryOn(anyString(), anyString(), anyString(), anyString()))
-                .thenReturn("https://huggingface.co/mock-tryon-output.png");
+                .thenReturn("data:image/png;base64,bW9jay1pbWFnZQ==");
 
         MockMultipartFile frontFile = new MockMultipartFile(
                 "front", "person.jpg", "image/jpeg", new byte[]{1, 2, 3, 4});
@@ -85,9 +121,40 @@ class TryOnControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.recommendedSize").value("L"))
-                .andExpect(jsonPath("$.angles.front.url").value("https://huggingface.co/mock-tryon-output.png"))
-                .andExpect(jsonPath("$.angles.front.userUrl").exists())
-                .andExpect(jsonPath("$.angles.back").exists());
+                .andExpect(jsonPath("$.angles.front.url").value("data:image/png;base64,bW9jay1pbWFnZQ=="))
+                .andExpect(jsonPath("$.angles.front.userUrl").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.angles.back").exists())
+                .andExpect(header().string("Cache-Control", "no-store"));
+        assertUploadRootIsEmpty();
+    }
+
+    @Test
+    void failedGenerationLeavesNoUploadedFilesBehind() throws Exception {
+        when(huggingFaceClientService.runVirtualTryOn(anyString(), anyString(), anyString(), anyString()))
+                .thenThrow(new IllegalStateException("provider unavailable"));
+        MockMultipartFile frontFile = new MockMultipartFile(
+                "front", "person.jpg", "image/jpeg", new byte[]{1, 2, 3, 4});
+
+        mockMvc.perform(multipart("/api/try-on")
+                        .file(frontFile)
+                        .header("Authorization", userToken)
+                        .param("productId", "myntra_men_1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false));
+        assertUploadRootIsEmpty();
+    }
+
+    @Test
+    void legacyUploadPathsAreNeverAccessible() throws Exception {
+        mockMvc.perform(get("/uploads/tryon_test_user/front.jpg")
+                        .header("Authorization", userToken))
+                .andExpect(status().isForbidden());
+    }
+
+    private void assertUploadRootIsEmpty() throws IOException {
+        try (Stream<Path> paths = Files.list(UPLOAD_ROOT)) {
+            org.junit.jupiter.api.Assertions.assertEquals(0, paths.count());
+        }
     }
 
     @Test

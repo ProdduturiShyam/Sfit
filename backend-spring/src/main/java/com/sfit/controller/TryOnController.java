@@ -5,13 +5,12 @@ import com.sfit.exception.GenerationLimitExceededException;
 import com.sfit.security.AuthenticatedUser;
 import com.sfit.service.GenerationQuotaService;
 import com.sfit.service.TryOnService;
-import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 @RequestMapping("/api/try-on")
@@ -37,8 +36,7 @@ public class TryOnController {
             @RequestParam(value = "garmentImage", required = false) String garmentImage,
             @RequestParam(value = "garmentName", required = false) String garmentName,
             @RequestParam(value = "frontBase64", required = false) String frontBase64,
-            @AuthenticationPrincipal AuthenticatedUser authUser,
-            HttpServletRequest request) {
+            @AuthenticationPrincipal AuthenticatedUser authUser) {
 
         if (!"ADMIN".equalsIgnoreCase(authUser.role()) && !"CO_ADMIN".equalsIgnoreCase(authUser.role())) {
             var quota = quotaService.consumeAttempt(authUser.userId());
@@ -46,17 +44,13 @@ public class TryOnController {
                 throw new GenerationLimitExceededException(quota.retryAfterSeconds());
             }
         }
-        String baseUrl = ServletUriComponentsBuilder.fromRequestUri(request)
-                .replacePath(null)
-                .build()
-                .toUriString();
-
         TryOnResponse response = tryOnService.processTryOn(
-                authUser.userId(),
-                front, back, left, right,
-                productId, preferredSize, userSize, garmentImage, garmentName, frontBase64, baseUrl
+                front,
+                productId, preferredSize, userSize, garmentImage, garmentName, frontBase64
         );
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(response);
     }
 }

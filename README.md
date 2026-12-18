@@ -67,7 +67,9 @@ Before deploying, set `SFIT_DASHBOARD_ADMIN_PASSWORD` in Render's environment se
 
 Neon starts as a separate, empty database: changing `DATABASE_URL` does not copy data. Back up the current Render database and import it into Neon before switching the backend if you need to retain products, orders, or the saved Hugging Face token. Use a maintenance window for the final export/import so writes during cutover are not missed. Keep the current Render database until the Neon-backed app has been verified and a backup is safe. Do not change `SFIT_API_KEY_ENCRYPTION_SECRET` during the migration; otherwise existing encrypted Hugging Face tokens cannot be read.
 
-Render's free backend can spin down while idle, and its filesystem is temporary; uploaded try-on files are not durable there. Neon free-tier database limits also apply. Review both providers' current plan limits before relying on this setup for production.
+Render services use an ephemeral filesystem unless a persistent disk is attached. Without a disk, filesystem changes are lost on restart or redeploy, not after each request. SFit does not write uploaded or generated try-on images to disk or the database; multipart data is processed in memory and the generated result is returned directly to the authenticated caller with `Cache-Control: no-store`. The browser keeps the result only in memory while it is displayed and downloadable, then clears it when the result page is left or the user signs out.
+
+Try-on inputs are sent to the public Hugging Face `yisol/IDM-VTON` Gradio Space. Its current app does not configure Gradio `delete_cache` or expose per-request file deletion, so SFit cannot guarantee immediate deletion of copies held in that third-party Space; Gradio cleanup and Space restarts are provider-controlled. Use a Space you control with an explicit cleanup policy if immediate provider-side deletion is required. Neon free-tier database limits also apply. Review provider plan limits before relying on this setup for production.
 
 ## API
 

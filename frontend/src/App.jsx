@@ -1,9 +1,9 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Catalog from './pages/Catalog';
 import ChatbotWidget from './components/ChatbotWidget';
-import { TryOnProvider } from './context/TryOnContext';
+import { TryOnProvider, useTryOn } from './context/TryOnContext';
 import { ChatProvider } from './context/ChatContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
@@ -25,7 +25,30 @@ function RouteLoader() {
 
 function AppShell() {
   const location = useLocation();
-  const { user, isLoading } = useAuth();
+  const { user, token, isLoading } = useAuth();
+  const { clearTryOnData } = useTryOn();
+  const previousToken = useRef(token);
+  const previousPath = useRef(location.pathname);
+
+  useEffect(() => {
+    if (previousToken.current !== token) clearTryOnData();
+    previousToken.current = token;
+  }, [token, clearTryOnData]);
+
+  useEffect(() => {
+    const previousPathname = previousPath.current;
+    const pathContinuesCaptureFlow = ['/capture', '/fitting', '/result'].includes(location.pathname);
+    if (previousPathname === '/result' && location.pathname !== '/result') {
+      clearTryOnData();
+    } else if (
+      ['/capture', '/fitting'].includes(previousPathname)
+      && !pathContinuesCaptureFlow
+    ) {
+      clearTryOnData();
+    }
+    previousPath.current = location.pathname;
+  }, [location.pathname, clearTryOnData]);
+
   const isAdminPage = location.pathname.startsWith('/admin');
   const isDashboardPage = location.pathname === '/admin/dashboard';
   const isAdminSettingsPage = location.pathname === '/admin';

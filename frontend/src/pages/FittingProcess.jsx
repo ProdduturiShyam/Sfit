@@ -1,5 +1,5 @@
 // FILE: frontend/src/pages/FittingProcess.jsx
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Cpu, CheckCircle2, Loader2, Sparkles, AlertCircle, RefreshCw, ArrowLeft, Key, ShoppingBag } from 'lucide-react';
@@ -10,8 +10,12 @@ import { useAuth } from '../context/AuthContext';
 
 export default function FittingProcess() {
   const navigate = useNavigate();
-  const { selectedProduct, capturedImages, userMeasurements, setTryOnResult, getCachedTryOnResult, setCachedTryOnResult, setActiveStep } = useTryOn();
-  const { refreshQuota } = useAuth();
+  const { selectedProduct, capturedImages, userMeasurements, setTryOnResult, clearCapturedImages, setActiveStep } = useTryOn();
+  const { token, refreshQuota } = useAuth();
+  const currentToken = useRef(token);
+  const previousToken = useRef(token);
+  const activeRequestController = useRef(null);
+  currentToken.current = token;
 
   const [currentStage, setCurrentStage] = useState(0);
   const [errorMessage, setErrorMessage] = useState(null);
@@ -31,6 +35,15 @@ export default function FittingProcess() {
     setActiveStep(3);
     executeTryOnPipeline();
   }, []);
+
+  useEffect(() => {
+    if (previousToken.current !== token) {
+      activeRequestController.current?.abort();
+    }
+    previousToken.current = token;
+  }, [token]);
+
+  useEffect(() => () => activeRequestController.current?.abort(), []);
 
   const dataURLtoBlob = (dataurl) => {
     if (!dataurl || !dataurl.startsWith('data:')) return null;
@@ -65,18 +78,9 @@ export default function FittingProcess() {
       return;
     }
 
-    // 2. CHECK LOCAL RESULT CACHE TO REDUCE API USAGE
-    const cachedResult = getCachedTryOnResult(personImageSrc, garmentImageSrc);
-    if (cachedResult) {
-      console.log('[Try-On Optimization] Reusing existing cached try-on result for identical input combination.');
-      setCurrentStage(stages.length - 1);
-      setTryOnResult(cachedResult);
-      setTimeout(() => {
-        navigate('/result');
-      }, 400);
-      return;
-    }
-
+    const requestToken = token;
+    const requestController = new AbortController();
+    activeRequestController.current = requestController;
     setIsProcessing(true);
 
     const timer = setInterval(() => {
@@ -101,14 +105,15 @@ export default function FittingProcess() {
       };
 
       generationSubmitted = true;
-      const result = await processTryOn(payload);
-
+      const result = await processTryOn(payload, { signal: requestController.signal });
       clearInterval(timer);
+      if (requestController.signal.aborted || requestToken !== currentToken.current) return;
+
       setIsProcessing(false);
 
       if (result && result.success && result.angles && result.angles.front && result.angles.front.url) {
         setCurrentStage(stages.length - 1);
-        setCachedTryOnResult(personImageSrc, garmentImageSrc, result);
+        clearCapturedImages();
         setTryOnResult(result);
         setTimeout(() => {
           navigate('/result');
@@ -119,6 +124,7 @@ export default function FittingProcess() {
 
     } catch (err) {
       clearInterval(timer);
+      if (requestController.signal.aborted || requestToken !== currentToken.current) return;
       setIsProcessing(false);
       console.error('Fitting Pipeline Error:', err);
       if (err.status === 429 && err.retryAfterSeconds > 0) {
@@ -129,8 +135,11 @@ export default function FittingProcess() {
         setErrorMessage(err.message || 'Virtual try-on generation failed. Please try again.');
       }
     } finally {
-      if (generationSubmitted) {
+      if (generationSubmitted && !requestController.signal.aborted && requestToken === currentToken.current) {
         refreshQuota().catch((quotaError) => console.error('Unable to refresh generation quota:', quotaError));
+      }
+      if (activeRequestController.current === requestController) {
+        activeRequestController.current = null;
       }
     }
   };

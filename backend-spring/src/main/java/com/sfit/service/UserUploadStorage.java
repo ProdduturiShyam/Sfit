@@ -20,27 +20,6 @@ public class UserUploadStorage {
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
-    public Path prepareUserDirectory(String userId) {
-        Path userDirectory = getUserDirectory(userId);
-        try {
-            Files.createDirectories(userDirectory);
-            if (Files.isSymbolicLink(userDirectory)) {
-                throw new IllegalStateException("User upload directory must not be a symbolic link.");
-            }
-            return userDirectory;
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to prepare user upload directory.", e);
-        }
-    }
-
-    public String getUserDirectoryName(String userId) {
-        if (userId == null || userId.isBlank()) {
-            throw new IllegalArgumentException("User ID is required for upload storage.");
-        }
-        return Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(userId.getBytes(StandardCharsets.UTF_8));
-    }
-
     public void deleteUserFiles(String userId) {
         Path userDirectory = getUserDirectory(userId);
         if (!Files.exists(userDirectory, LinkOption.NOFOLLOW_LINKS)) {
@@ -57,7 +36,12 @@ public class UserUploadStorage {
     }
 
     private Path getUserDirectory(String userId) {
-        Path userDirectory = uploadRoot.resolve(getUserDirectoryName(userId)).normalize();
+        if (userId == null || userId.isBlank()) {
+            throw new IllegalArgumentException("User ID is required for upload cleanup.");
+        }
+        String encodedUserId = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(userId.getBytes(StandardCharsets.UTF_8));
+        Path userDirectory = uploadRoot.resolve(encodedUserId).normalize();
         if (!userDirectory.startsWith(uploadRoot)) {
             throw new IllegalArgumentException("Invalid user upload directory.");
         }

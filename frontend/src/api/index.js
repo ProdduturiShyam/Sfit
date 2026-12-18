@@ -88,7 +88,7 @@ export async function getProductById(id) {
 /**
  * Submit user images and garment information to AI Virtual Try-On backend.
  */
-export async function processTryOn(payload) {
+export async function processTryOn(payload, { signal } = {}) {
   const formData = new FormData();
 
   if (payload.front) formData.append('front', payload.front);
@@ -103,9 +103,16 @@ export async function processTryOn(payload) {
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 120000);
+  const abortOnCallerSignal = () => controller.abort();
 
   let response;
   try {
+    if (signal?.aborted) {
+      controller.abort();
+    } else {
+      signal?.addEventListener('abort', abortOnCallerSignal, { once: true });
+    }
+
     response = await fetch(`${API_BASE_URL}/try-on`, {
       method: 'POST',
       body: formData,
@@ -113,12 +120,14 @@ export async function processTryOn(payload) {
       signal: controller.signal
     });
   } catch (error) {
+    if (signal?.aborted) throw error;
     if (error.name === 'AbortError') {
       throw new Error('Virtual try-on took too long and timed out. Please try again.');
     }
     throw error;
   } finally {
     clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', abortOnCallerSignal);
   }
 
   const responseText = await response.text();

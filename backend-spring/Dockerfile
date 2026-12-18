@@ -15,7 +15,6 @@ WORKDIR /app
 RUN apk add --no-cache curl \
     && addgroup -S sfit \
     && adduser -S sfit -G sfit \
-    && mkdir -p /app/uploads \
     && chown -R sfit:sfit /app
 
 COPY --from=build /app/target/*.jar /app/app.jar

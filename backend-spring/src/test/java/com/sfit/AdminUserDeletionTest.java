@@ -14,8 +14,10 @@ import com.sfit.service.GenerationQuotaService;
 import com.sfit.service.UserUploadStorage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -92,9 +94,13 @@ class AdminUserDeletionTest {
                 .build());
 
         UserUploadStorage uploadStorage = new UserUploadStorage(uploadRoot.toString());
-        Path userDirectory = uploadStorage.prepareUserDirectory(userId);
+        Path userDirectory = uploadRoot.resolve(Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(userId.getBytes(StandardCharsets.UTF_8)));
+        Files.createDirectories(userDirectory);
         Path userPhoto = Files.writeString(userDirectory.resolve("front.jpg"), "user photo");
-        Path otherUserDirectory = uploadStorage.prepareUserDirectory("sfit_user_keep_test");
+        Path otherUserDirectory = uploadRoot.resolve(Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("sfit_user_keep_test".getBytes(StandardCharsets.UTF_8)));
+        Files.createDirectories(otherUserDirectory);
         Path otherUserPhoto = Files.writeString(otherUserDirectory.resolve("front.jpg"), "other user's photo");
 
         AdminUserService service = new AdminUserService(
