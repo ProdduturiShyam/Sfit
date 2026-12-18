@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -333,6 +334,93 @@ class AuthControllerTest {
         mockMvc.perform(get("/api/admin/users").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == '" + id + "')]", hasSize(0)));
+    }
+
+    @Test
+    void primaryAdminCanPromoteAndDemoteCoAdminsButCoAdminsCannotManageRoles() throws Exception {
+        String id = "sfit_user_co_admin_test";
+        accountRepository.deleteById(id);
+        AppAccount target = new AppAccount(
+                id,
+                "co-admin-test",
+                passwordEncoder.encode("co-admin-test-password"),
+                "Co-admin Test");
+        accountRepository.saveAndFlush(target);
+
+        MvcResult userLogin = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"co-admin-test","password":"co-admin-test-password"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        String oldUserToken = objectMapper.readTree(userLogin.getResponse().getContentAsString())
+                .get("token").asText();
+
+        MvcResult adminLogin = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"Shyam\",\"password\":\"" + ADMIN_PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String adminToken = objectMapper.readTree(adminLogin.getResponse().getContentAsString())
+                .get("token").asText();
+
+        mockMvc.perform(patch("/api/admin/users/" + id + "/role")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"CO_ADMIN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("CO_ADMIN"));
+
+        mockMvc.perform(get("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + oldUserToken))
+                .andExpect(status().isUnauthorized());
+
+        MvcResult coAdminLogin = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"co-admin-test","password":"co-admin-test-password"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.role").value("CO_ADMIN"))
+                .andReturn();
+        String coAdminToken = objectMapper.readTree(coAdminLogin.getResponse().getContentAsString())
+                .get("token").asText();
+
+        mockMvc.perform(get("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coAdminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == '" + id + "')].role", org.hamcrest.Matchers.contains("CO_ADMIN")));
+        mockMvc.perform(get("/api/admin/stats")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coAdminToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/api-keys")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coAdminToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/admin/access-requests")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coAdminToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/admin/users/" + id + "/role")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coAdminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"USER\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/admin/users/sfit_admin_user/role")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"CO_ADMIN\"}"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(patch("/api/admin/users/" + id + "/role")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"USER\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("USER"));
+        mockMvc.perform(get("/api/admin/users")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + coAdminToken))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

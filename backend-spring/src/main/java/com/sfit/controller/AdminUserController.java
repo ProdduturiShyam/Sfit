@@ -7,14 +7,17 @@ import com.sfit.dto.admin.UpdateUserLimitsRequest;
 import com.sfit.dto.admin.UpdateUserNameRequest;
 import com.sfit.dto.admin.UpdateUserPasswordRequest;
 import com.sfit.dto.admin.UpdateUserProfileRequest;
+import com.sfit.security.AuthenticatedUser;
 import com.sfit.service.AdminUserService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,7 +26,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import jakarta.validation.constraints.NotNull;
 
 @RestController
 @RequestMapping("/api/admin/users")
@@ -81,6 +83,14 @@ public class AdminUserController {
         return ResponseEntity.ok(adminUserService.setEnabled(id, request.enabled()));
     }
 
+    @PatchMapping("/{id}/role")
+    public ResponseEntity<ManagedUserResponse> updateRole(
+            @PathVariable String id,
+            @Valid @RequestBody RoleUpdateRequest request,
+            @AuthenticationPrincipal AuthenticatedUser admin) {
+        return ResponseEntity.ok(adminUserService.updateRole(id, request.role(), admin));
+    }
+
     @GetMapping("/{id}/usage-history")
     public ResponseEntity<List<GenerationUsageEventResponse>> usageHistory(@PathVariable String id) {
         return ResponseEntity.ok(adminUserService.getUsageHistory(id));
@@ -98,4 +108,5 @@ public class AdminUserController {
     }
 
     public record EnabledUpdateRequest(@NotNull Boolean enabled) {}
+    public record RoleUpdateRequest(@NotBlank String role) {}
 }

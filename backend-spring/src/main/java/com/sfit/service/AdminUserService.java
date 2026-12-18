@@ -14,6 +14,7 @@ import com.sfit.repository.AccessRequestRepository;
 import com.sfit.repository.AppAccountRepository;
 import com.sfit.repository.GenerationUsageEventRepository;
 import com.sfit.repository.OrderRepository;
+import com.sfit.security.AuthenticatedUser;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -54,7 +55,7 @@ public class AdminUserService {
     @Transactional(readOnly = true)
     public List<ManagedUserResponse> listUsers() {
         return accountRepository.findAll(Sort.by("username")).stream()
-                .filter(account -> "USER".equalsIgnoreCase(account.getRole()))
+                .filter(account -> isManageableRole(account.getRole()))
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
@@ -139,6 +140,28 @@ public class AdminUserService {
     }
 
     @Transactional
+    public ManagedUserResponse updateRole(String id, String role, AuthenticatedUser actor) {
+        requirePrimaryAdmin(actor);
+        AppAccount account = accountRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User account not found."));
+        if (account.isDeleted() || !isManageableRole(account.getRole())) {
+            throw new ResourceNotFoundException("User account not found.");
+        }
+
+        String normalizedRole = role.trim().toUpperCase(Locale.ROOT);
+        if (!"USER".equals(normalizedRole) && !"CO_ADMIN".equals(normalizedRole)) {
+            throw new IllegalArgumentException("Role must be USER or CO_ADMIN.");
+        }
+        if (account.getRole().equalsIgnoreCase(normalizedRole)) {
+            return toResponse(account);
+        }
+
+        account.setRole(normalizedRole);
+        account.setTokenVersion(account.getTokenVersion() + 1);
+        return toResponse(accountRepository.save(account));
+    }
+
+    @Transactional
     public ManagedUserResponse resetQuota(String id) {
         AppAccount account = findUserForUpdate(id);
         account.setGenerationCount(0);
@@ -183,6 +206,19 @@ public class AdminUserService {
         return account;
     }
 
+    private void requirePrimaryAdmin(AuthenticatedUser actor) {
+        if (actor == null
+                || !FixedAccountInitializer.ADMIN_ACCOUNT_ID.equals(actor.userId())
+                || !"ADMIN".equalsIgnoreCase(actor.role())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Only the primary administrator can manage co-admin roles.");
+        }
+    }
+
+    private boolean isManageableRole(String role) {
+        return "USER".equalsIgnoreCase(role) || "CO_ADMIN".equalsIgnoreCase(role);
+    }
+
     private AppAccount findAnyUser(String id) {
         AppAccount account = accountRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User account not found."));
@@ -215,17 +251,21 @@ public class AdminUserService {
     }
 
     private ManagedUserResponse toResponse(AppAccount account) {
-        GenerationQuotaResponse quota = quotaService.getStatus(account.getId());
+        boolean regularUser = "USER".equalsIgnoreCase(account.getRole());
+        GenerationQuotaResponse quota = regularUser
+                ? quotaService.getStatus(account.getId())
+                : new GenerationQuotaResponse(0, 0, null, 0);
         return new ManagedUserResponse(
                 account.getId(),
                 account.getUsername(),
+                account.getRole(),
                 account.getDisplayName(),
                 account.getEmail(),
                 account.isEnabled(),
                 account.isDeleted(),
                 account.getGenerationLimit(),
                 account.getCooldownMinutes(),
-                Math.max(0, quota.limit() - quota.remaining()),
+                regularUser ? Math.max(0, quota.limit() - quota.remaining()) : 0,
                 quota.remaining(),
                 quota.cooldownUntil(),
                 quota.retryAfterSeconds());

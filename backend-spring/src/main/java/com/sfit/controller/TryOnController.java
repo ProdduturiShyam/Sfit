@@ -40,7 +40,7 @@ public class TryOnController {
             @AuthenticationPrincipal AuthenticatedUser authUser,
             HttpServletRequest request) {
 
-        if (!"ADMIN".equalsIgnoreCase(authUser.role())) {
+        if (!"ADMIN".equalsIgnoreCase(authUser.role()) && !"CO_ADMIN".equalsIgnoreCase(authUser.role())) {
             var quota = quotaService.consumeAttempt(authUser.userId());
             if (quota.retryAfterSeconds() > 0) {
                 throw new GenerationLimitExceededException(quota.retryAfterSeconds());

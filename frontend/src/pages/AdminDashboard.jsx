@@ -39,7 +39,8 @@ function inputClassName() {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const { token, logout } = useAuth();
+  const { token, user, logout } = useAuth();
+  const isPrimaryAdmin = user?.id === 'sfit_admin_user';
   const [users, setUsers] = useState([]);
   const [accessRequests, setAccessRequests] = useState([]);
   const [now, setNow] = useState(Date.now());
@@ -70,6 +71,10 @@ export default function AdminDashboard() {
   }, [token]);
 
   const loadRequests = useCallback(async () => {
+    if (!isPrimaryAdmin) {
+      setRequestsLoading(false);
+      return;
+    }
     try {
       const data = await adminRequest(token, '/admin/access-requests');
       setAccessRequests(data);
@@ -78,9 +83,12 @@ export default function AdminDashboard() {
     } finally {
       setRequestsLoading(false);
     }
-  }, [token]);
+  }, [isPrimaryAdmin, token]);
 
-  const refreshDashboard = useCallback(() => Promise.all([loadUsers(), loadRequests()]), [loadUsers, loadRequests]);
+  const refreshDashboard = useCallback(
+    () => Promise.all([loadUsers(), isPrimaryAdmin ? loadRequests() : Promise.resolve()]),
+    [isPrimaryAdmin, loadRequests, loadUsers]
+  );
 
   useEffect(() => {
     refreshDashboard();
@@ -184,6 +192,17 @@ export default function AdminDashboard() {
     { method: 'PATCH', body: JSON.stringify({ enabled: !user.enabled }) }
   ), `${user.username} is now ${user.enabled ? 'disabled' : 'enabled'}.`);
 
+  const updateRole = (user) => {
+    const role = user.role === 'CO_ADMIN' ? 'USER' : 'CO_ADMIN';
+    const action = role === 'CO_ADMIN' ? 'Promote' : 'Demote';
+    if (!window.confirm(`${action} ${user.username} ${role === 'CO_ADMIN' ? 'to' : 'from'} co-admin?`)) return;
+    return runAction(user.id, () => adminRequest(
+      token,
+      `/admin/users/${encodeURIComponent(user.id)}/role`,
+      { method: 'PATCH', body: JSON.stringify({ role }) }
+    ), `${user.username} is now ${role === 'CO_ADMIN' ? 'a co-admin' : 'a regular user'}.`);
+  };
+
   const deleteUser = (user) => {
     if (!window.confirm(`Permanently delete ${user.username} and all their orders, usage history, and uploaded photos? This cannot be undone.`)) return;
     return runAction(user.id, () => adminRequest(token, `/admin/users/${encodeURIComponent(user.id)}`, {
@@ -230,9 +249,11 @@ export default function AdminDashboard() {
             <Link to="/" className="inline-flex items-center gap-2 rounded-full bg-[#1A1817] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#2D2A26]">
               <Sparkles className="h-4 w-4 text-[#C59B27]" aria-hidden="true" /> Visit Site
             </Link>
-            <Link to="/admin" className="inline-flex items-center gap-2 rounded-full border border-[#D8D1C5] bg-white px-4 py-2.5 text-sm font-bold text-[#1A1817] hover:bg-[#FAF7F2]">
-              <KeyRound className="h-4 w-4" aria-hidden="true" /> Manage API keys
-            </Link>
+            {user?.role === 'ADMIN' || user?.role === 'CO_ADMIN' ? (
+              <Link to="/admin" className="inline-flex items-center gap-2 rounded-full border border-[#D8D1C5] bg-white px-4 py-2.5 text-sm font-bold text-[#1A1817] hover:bg-[#FAF7F2]">
+                <KeyRound className="h-4 w-4" aria-hidden="true" /> Manage API keys
+              </Link>
+            ) : null}
             <button type="button" onClick={refreshDashboard} className="inline-flex items-center gap-2 rounded-full border border-[#D8D1C5] bg-white px-4 py-2.5 text-sm font-bold text-[#1A1817] hover:bg-[#FAF7F2]">
               <RefreshCw className="h-4 w-4" aria-hidden="true" /> Refresh
             </button>
@@ -248,7 +269,7 @@ export default function AdminDashboard() {
         {error && <div role="alert" className="mb-5 flex items-start gap-2 rounded-xl border border-[#E9B8AA] bg-[#FFF5F2] p-4 text-sm text-[#7A2E1A]"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
         {notice && <p role="status" className="mb-5 rounded-xl border border-[#C7D9C2] bg-[#F1F7EF] p-4 text-sm text-[#31532E]">{notice}</p>}
 
-        <section className="mb-8 overflow-hidden rounded-2xl border border-[#E8E2D5] bg-white shadow-sm" aria-labelledby="access-requests-heading">
+        {isPrimaryAdmin && <section className="mb-8 overflow-hidden rounded-2xl border border-[#E8E2D5] bg-white shadow-sm" aria-labelledby="access-requests-heading">
           <div className="flex items-center justify-between border-b border-[#EEE8DE] px-5 py-4">
             <div>
               <h2 id="access-requests-heading" className="font-serif text-xl font-bold text-[#1A1817]">Pending access requests</h2>
@@ -281,7 +302,7 @@ export default function AdminDashboard() {
               ))}
             </div>
           )}
-        </section>
+        </section>}
 
         {showCreateForm && (
           <form onSubmit={createUser} className="mb-6 grid gap-3 rounded-2xl border border-[#E8E2D5] bg-white p-5 shadow-sm sm:grid-cols-5">
@@ -321,11 +342,13 @@ export default function AdminDashboard() {
                   {users.map((user) => {
                     const profile = profileDrafts[user.id] || {};
                     const limits = limitDrafts[user.id] || {};
+                    const isCoAdmin = user.role === 'CO_ADMIN';
                     return (
                       <tr key={user.id} className="align-top">
                         <td className="px-5 py-4">
                           <p className="font-bold text-[#1A1817]">{user.displayName}</p>
                           <p className="mt-1 text-xs text-[#6E675F]">{user.username}</p>
+                          <p className="mt-1 text-xs font-semibold text-[#6E5228]">{isCoAdmin ? 'Co-admin' : 'User'}</p>
                           {user.email && <p className="mt-1 text-xs text-[#6E675F]">{user.email}</p>}
                         </td>
                         <td className="px-5 py-4">
@@ -334,15 +357,33 @@ export default function AdminDashboard() {
                           </span>
                         </td>
                         <td className="px-5 py-4">
-                          <p className="font-semibold text-[#1A1817]">{user.generationsUsed} / {user.generationLimit} used</p>
-                          <p className="mt-1 text-xs text-[#6E675F]">{user.generationsRemaining} remaining</p>
+                          {isCoAdmin ? <p className="text-xs text-[#6E675F]">Admin account</p> : (
+                            <>
+                              <p className="font-semibold text-[#1A1817]">{user.generationsUsed} / {user.generationLimit} used</p>
+                              <p className="mt-1 text-xs text-[#6E675F]">{user.generationsRemaining} remaining</p>
+                            </>
+                          )}
                         </td>
                         <td className="px-5 py-4 text-xs text-[#6E675F]">
-                          {user.cooldownUntil ? formatCooldown(user.cooldownUntil, now) : 'Not active'}
-                          <p className="mt-1">Cooldown: {user.cooldownMinutes} min</p>
+                          {isCoAdmin ? 'Not applicable' : (
+                            <>
+                              {user.cooldownUntil ? formatCooldown(user.cooldownUntil, now) : 'Not active'}
+                              <p className="mt-1">Cooldown: {user.cooldownMinutes} min</p>
+                            </>
+                          )}
                         </td>
                         <td className="px-5 py-4">
-                          {!user.deleted && (
+                          {isPrimaryAdmin && !user.deleted && (
+                            <button
+                              type="button"
+                              onClick={() => updateRole(user)}
+                              disabled={busy === user.id}
+                              className="mb-2 rounded-full border border-[#D8D1C5] px-3 py-1.5 text-xs font-bold text-[#1A1817] hover:bg-[#FAF7F2] disabled:opacity-50"
+                            >
+                              {isCoAdmin ? 'Demote co-admin' : 'Promote to co-admin'}
+                            </button>
+                          )}
+                          {!user.deleted && !isCoAdmin && (
                             <>
                               <div className="flex flex-wrap gap-2">
                                 <button type="button" onClick={() => resetQuota(user)} disabled={busy === user.id} className="rounded-full border border-[#D8D1C5] px-3 py-1.5 text-xs font-bold text-[#1A1817] hover:bg-[#FAF7F2] disabled:opacity-50">Reset usage</button>

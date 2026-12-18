@@ -37,7 +37,8 @@ public class OrderController {
     public ResponseEntity<Map<String, Object>> getOrderById(
             @PathVariable String orderId,
             @AuthenticationPrincipal AuthenticatedUser authUser) {
-        boolean isAdmin = "ADMIN".equalsIgnoreCase(authUser.role());
+        boolean isAdmin = "ADMIN".equalsIgnoreCase(authUser.role())
+                || "CO_ADMIN".equalsIgnoreCase(authUser.role());
         CheckoutResponse order = checkoutService.getOrderForUser(orderId, authUser.userId(), isAdmin);
         return ResponseEntity.ok(Map.of(
                 "success", true,

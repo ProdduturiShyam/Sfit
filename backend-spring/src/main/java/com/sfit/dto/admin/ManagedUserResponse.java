@@ -5,6 +5,7 @@ import java.time.Instant;
 public record ManagedUserResponse(
         String id,
         String username,
+        String role,
         String displayName,
         String email,
         boolean enabled,

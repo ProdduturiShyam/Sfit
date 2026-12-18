@@ -37,11 +37,12 @@ function AppShell() {
   if ((!isAdminPage || isDashboardPage) && !isLoginPage && !user) {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
-  if (isDashboardPage && user?.role !== 'ADMIN') return <Navigate to="/" replace />;
-  if (isAdminSettingsPage && user && user.role !== 'ADMIN') return <Navigate to="/" replace />;
-  if (isLoginPage && user) return <Navigate to={user.role === 'ADMIN' ? '/admin/dashboard' : '/'} replace />;
-  if (!isAdminPage && !isTryOnFlow && user?.role === 'ADMIN') return <Navigate to="/admin/dashboard" replace />;
-  if (isAdminPage && !isDashboardPage && !isAdminSettingsPage && !isLoading && user?.role === 'ADMIN') {
+  const isAdminUser = user?.role === 'ADMIN' || user?.role === 'CO_ADMIN';
+  if (isDashboardPage && !isAdminUser) return <Navigate to="/" replace />;
+  if (isAdminSettingsPage && user && !isAdminUser) return <Navigate to="/" replace />;
+  if (isLoginPage && user) return <Navigate to={isAdminUser ? '/admin/dashboard' : '/'} replace />;
+  if (!isAdminPage && !isTryOnFlow && isAdminUser) return <Navigate to="/admin/dashboard" replace />;
+  if (isAdminPage && !isDashboardPage && !isAdminSettingsPage && !isLoading && isAdminUser) {
     return <Navigate to="/admin/dashboard" replace />;
   }
 
